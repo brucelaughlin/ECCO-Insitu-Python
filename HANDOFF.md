@@ -28,6 +28,10 @@ Old saved analysis folders have the old prefixes and can't be replotted with thi
   arithmetic/harmonic-mean difference, 0.4–4.7 %; no independence claim); Section 5's Var b = Var ε̄ is
   Proposition 5, cited where used; Section 8 and Appendix B have analysis 04 and the new numbers; Appendix B
   follows the tabs. Copy before: `bookmark_20261130/`.
+- **Not yet published (2026-11-30):** the AWS session had expired (`aws login --profile ecco-site`, then
+  `AWS_PROFILE=ecco-site ecco-insitu publish-reports docs/reports/profile_report_20261027_142247 --bin-viewer-folder
+  ~/ecco/yip/bin_viewer_data/run_20261027_142247`). The live site is still the previous build. The previous local
+  site is in `docs/reports/profile_report_20261027_142247_old/`; delete it once the new one is live and checked.
 
 ## ⟶ PREVIOUS (2026-11-20, evening)
 
