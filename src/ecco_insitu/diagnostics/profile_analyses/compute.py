@@ -1529,16 +1529,20 @@ def _mean_term_per_bin_figure(res, source, fig_dir, active_vars, ctl, dmax):
     (signed) and the mean of |b_B| over the bin sets; side panel, the number of bin sets |B_k|."""
     depth = res['depth']
     nv = len(VARS)
-    fig = plt.figure(figsize=(5 * nv * 2 + 1.8, 6.5))
-    gs = fig.add_gridspec(1, 2 * nv + 1, width_ratios=[4] * (2 * nv) + [1.2], wspace=0.14)
+    # one row per variable: the mean term, the offsets, and the number of bin sets
+    fig = plt.figure(figsize=(12.5, 5.6 * nv + 0.6))
+    gs = fig.add_gridspec(nv, 3, width_ratios=[4, 4, 1.2], wspace=0.14, hspace=0.32)
     ax0 = fig.add_subplot(gs[0, 0])
-    axs = [ax0] + [fig.add_subplot(gs[0, i], sharey=ax0) for i in range(1, 2 * nv + 1)]
-    for a_ in axs[1:]:
-        a_.tick_params(labelleft=False)
-    cax = axs[-1]
+    rows = []
+    for i in range(nv):
+        r = [ax0 if i == 0 else fig.add_subplot(gs[i, 0], sharey=ax0)] + [fig.add_subplot(gs[i, c], sharey=ax0) for c in (1, 2)]
+        for a_ in r[1:]:
+            a_.tick_params(labelleft=False)
+        r[0].set_ylabel('Depth (m)')
+        rows.append(r)
     nb = {}
     for i, V in enumerate(VARS):
-        am, ab = axs[2 * i], axs[2 * i + 1]
+        am, ab, cax = rows[i]
         if V not in active_vars or V not in res['bias']:
             for a_ in (am, ab):
                 a_.text(0.5, 0.5, _no_data_text(V), transform=a_.transAxes, ha='center', va='center', color='#888')
@@ -1568,15 +1572,12 @@ def _mean_term_per_bin_figure(res, source, fig_dir, active_vars, ctl, dmax):
         am.legend(fontsize=7)
         ab.legend(fontsize=7)
         am.set_xlim(left=0)
-    ax0.set_ylabel('Depth (m)')
-    for V, n_ in nb.items():
-        cax.semilogx(np.where(n_ > 0, n_, np.nan), depth, color=_V_COLOR[V], label=V, lw=1.1)
-    _count_ticks(cax.xaxis, None, 4)
-    cax.tick_params(axis='x', labelsize=7, labelrotation=90)
-    cax.set_xlabel('# bin sets')
-    cax.set_title('|B_k|')
-    if len(nb) > 1:
-        cax.legend(fontsize=7)
+        if V in nb:
+            cax.semilogx(np.where(nb[V] > 0, nb[V], np.nan), depth, color=_V_COLOR[V], lw=1.1)
+            _count_ticks(cax.xaxis, None, 4)
+        cax.tick_params(axis='x', labelsize=7, labelrotation=90)
+        cax.set_xlabel('# bin sets')
+        cax.set_title(f'{V}: |B_k|')
     ax0.set_ylim(dmax, 0)
     fig.suptitle(f'{source}: Analysis 04 — the ECCO mean term per bin set, and the offsets, vs depth (own bin means){ctl}',
                  fontsize=11)
