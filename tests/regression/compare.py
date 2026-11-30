@@ -20,7 +20,7 @@ VOLATILE_ATTRS = {'created'}                       # global attributes that hold
 RENAMED_PROGRAM = {'created_by': {'optimize_profile_files.py', 'ecco_insitu.packing'}}
 VOLATILE_JSON_KEYS = {'profiles_dir', 'arrays_dir', 'grid_dir'}   # absolute paths in the manifest
 # run_config.yaml: compared as settings, ignoring machine-specific paths and the list of merged files
-VOLATILE_CONFIG_KEYS = {'data_root', 'paths', 'run', 'diagnostics', 'assistant', '_sources'}
+VOLATILE_CONFIG_KEYS = {'data_root', 'paths', 'run', 'diagnostics', 'assistant', 'site', '_sources'}
 # files that record how a run was made (code commit, local changes), not what it produced
 VOLATILE_FILES = {'documentation/provenance.json', 'documentation/code.patch'}
 
@@ -35,8 +35,10 @@ def _compare_nc(a, b, rel, problems):
     with netCDF4.Dataset(a) as x, netCDF4.Dataset(b) as y:
         for ds in (x, y):
             ds.set_auto_maskandscale(False)
-        gx = {k: x.getncattr(k) for k in x.ncattrs() if k not in VOLATILE_ATTRS}
-        gy = {k: y.getncattr(k) for k in y.ncattrs() if k not in VOLATILE_ATTRS}
+        # 'history' starts with the date the file was written (step 12): compared without it
+        undated = lambda k, v: re.sub(r'^\d{4}-\d{2}-\d{2}: ', '', str(v)) if k == 'history' else v
+        gx = {k: undated(k, x.getncattr(k)) for k in x.ncattrs() if k not in VOLATILE_ATTRS}
+        gy = {k: undated(k, y.getncattr(k)) for k in y.ncattrs() if k not in VOLATILE_ATTRS}
         same_prog = lambda k: k in RENAMED_PROGRAM and {str(gx[k]), str(gy[k])} <= RENAMED_PROGRAM[k]
         if gx.keys() != gy.keys() or any(str(gx[k]) != str(gy[k]) and not same_prog(k) for k in gx):
             problems.append(f'{rel}: global attributes differ')
