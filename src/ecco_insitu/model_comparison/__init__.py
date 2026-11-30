@@ -17,8 +17,10 @@ have regression tests of their own.
 - :mod:`~ecco_insitu.model_comparison.cost_versions` (``ecco-insitu model-cost-versions``): the anomaly
   cost per datum with the spatial scaling factor and γ removed, by type, year, latitude band or depth
   band, from ``model-cost``'s ``cost_breakdown.csv``. *Working.*
-- *Planned:* monthly-mean model fields to ``prof_Vestim`` (for cost checks without a model run).
-  *Not started*; waiting for monthly-mean fields.
+- :mod:`~ecco_insitu.model_comparison.monthly_estim` (``ecco-insitu monthly-estim``): approximate ``prof_Vestim``
+  from monthly-mean MITgcm fields on any LLC grid (V4r6 LLC90, V5r1 LLC270). *Working.*
+- :mod:`~ecco_insitu.model_comparison.cf_estim` (``ecco-insitu cf-estim``): the same from monthly CF NetCDF on a
+  regular lon/lat grid, for models outside ECCO. *Tested on V4r6 regridded to 1°.*
 
 Reference material: ``reference/mitgcm_cost_code/`` (the v4r6 and current MITgcm ``cost_profiles.F``
 the cost follows) and ``reference/drafts/`` (an early, unused draft for gridded MDS output).

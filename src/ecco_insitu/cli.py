@@ -64,6 +64,8 @@ COMMANDS = {
                   '[work in progress] model equivalents (*.equi.data) to NetCDF'),
     'monthly-estim': ('ecco_insitu.model_comparison.monthly_estim', 'cli',
                       '[work in progress] approximate prof_Vestim from monthly-mean model fields'),
+    'cf-estim': ('ecco_insitu.model_comparison.cf_estim', 'cli',
+                 '[work in progress] approximate prof_Vestim from monthly CF NetCDF on a regular lon/lat grid'),
     'model-cost': ('ecco_insitu.model_comparison.cost', 'cli',
                    '[work in progress] offline profile cost as ECCO v4r6 cost_profiles.F'),
     'model-cost-bars': ('ecco_insitu.model_comparison.cost_bars', 'cli',
