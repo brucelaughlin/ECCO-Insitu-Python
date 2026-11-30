@@ -1,7 +1,7 @@
 """Profile analysis framework — three-step pipeline.
 
 Step 1 (:mod:`~ecco_insitu.diagnostics.profile_analyses.compute`, ``ecco-insitu profile-analyze``):
-    For each obs class (source), read all chain output files and compute the 10 standard
+    For each obs class (source), read all chain output files and compute the 14 standard
     analyses (T/S mean vs depth, cost vs depth/time/bin/latitude, histogram, depth-range
     summaries) for vs-climatology costs (and vs-model equivalents if supplied).  Saves
     per-source NetCDF files and figures.

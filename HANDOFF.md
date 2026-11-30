@@ -1,6 +1,35 @@
 # Handoff Context — ECCO-Insitu-Python
 
-## ⟶ RESUME HERE (2026-11-20, evening) — the latest state; the sections below are older
+## ⟶ RESUME HERE (2026-11-30) — the latest state; the sections below are older
+
+**Analyses reordered and renumbered (2026-11-30, the user's request; no old numbers or keys kept anywhere):** six
+groups, named under the analysis buttons (`ANALYSIS_GROUPS` in `report.py`). Old → new: 13→01, 01→02, 02→03,
+new→04, 09→05, 10→06, 03→07, 04→08, 05→09, 06→10, 07→11, 08→12, 11→13, 12→14.
+
+| group | analyses |
+|---|---|
+| the data | 01 obs counts, 02 mean T, S |
+| cost vs depth | 03 cost vs depth, 04 mean term per bin (new), 05 cost in σ units, 06 depth ranges |
+| cost vs time | 07 per datum, 08 total |
+| cost in space | 09 map (sum), 10 map (per datum), 11 zonal mean |
+| distribution | 12 histogram |
+| checks and variants | 13 inside vs after the climatology's years, 14 own vs pooled bin means |
+
+The numbers are the same in the figure file names, the NetCDF prefixes (`a01_…`, `a03__…`, …; written by a full
+re-analysis, `~/ecco/yip/insitu_reports/profile_analyses_20261130_142247`, which replaces `…20261108b…` as the
+site's input), the `?an=` links, guide, questions, chatbot, tests, docs/profile_reports.md, and the cost chapter.
+Old saved analysis folders have the old prefixes and can't be replotted with this code.
+
+- **New analysis 04:** M_k = (1/|B_k|) Σ_B J^m_B per weight version (analysis 03's mean term × n̄_k), |B_k| beside it,
+  and the offsets b_B (ref − obs, as the misfit everywhere; mean and mean |b|, °C or psu). Levels with < 30 bin sets
+  not drawn (`_MIN_BIN_SETS`).
+- **Analysis 05** (was 09) retitled: it shows only the ECCO anomaly term and the total misfit (true weights).
+- **Cost chapter:** Section 4's cross term is Proposition 4 (when it vanishes; its measured size mixed with the
+  arithmetic/harmonic-mean difference, 0.4–4.7 %; no independence claim); Section 5's Var b = Var ε̄ is
+  Proposition 5, cited where used; Section 8 and Appendix B have analysis 04 and the new numbers; Appendix B
+  follows the tabs. Copy before: `bookmark_20261130/`.
+
+## ⟶ PREVIOUS (2026-11-20, evening)
 
 **Hosting (changed 2026-11-20):**
 - **All pages:** the site repository **`brucelaughlin/ecco-insitu`** (GitHub Pages, `main`),

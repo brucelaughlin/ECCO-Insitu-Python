@@ -138,28 +138,28 @@ def test_roundtrip_accumulate_finalize(tmp_path):
     res = _two_pass(fd, depth)
 
     for V in pa.VARS:
-        m = res['a01'][V]['mean']
+        m = res['a02'][V]['mean']
         assert m.shape == (n_d,)
-        assert np.isfinite(m).all(), f'a01 {V} has NaN'
+        assert np.isfinite(m).all(), f'a02 {V} has NaN'
 
     for V in pa.VARS:
         for sp in pa.SPLIT_MODES:
             for wv in pa.WEIGHT_VERS:
-                m = res[('a02', V, sp, wv)]['mean']
+                m = res[('a03', V, sp, wv)]['mean']
                 assert m.shape == (n_d,)
-                assert (np.where(np.isfinite(m), m, 0) >= 0).all(), f'negative cost in a02 {V} {sp} {wv}'
+                assert (np.where(np.isfinite(m), m, 0) >= 0).all(), f'negative cost in a03 {V} {sp} {wv}'
 
     for V in pa.VARS:
-        m_final = np.nan_to_num(res[('a02', V, 'unsplit', 'final')]['mean'])
-        m_true = np.nan_to_num(res[('a02', V, 'unsplit', 'true')]['mean'])
+        m_final = np.nan_to_num(res[('a03', V, 'unsplit', 'final')]['mean'])
+        m_true = np.nan_to_num(res[('a03', V, 'unsplit', 'true')]['mean'])
         assert (m_true >= m_final - 1e-12).all(), f'true cost < final for {V}'
-        assert res[('a10', V, 'unsplit', 'true')].shape == (pa.N_DEPTH_RANGES,)
+        assert res[('a06', V, 'unsplit', 'true')].shape == (pa.N_DEPTH_RANGES,)
         assert res['bias'][V].shape == (pa.N_BINS + 1, n_d)
         # one class pooled alone: the pooled split equals the own-class split
-        np.testing.assert_allclose(np.nan_to_num(res[('a02', V, 'split', 'true')]['mean']),
-                                   np.nan_to_num(res[('a02', V, 'split_own', 'true')]['mean']), rtol=1e-6)
+        np.testing.assert_allclose(np.nan_to_num(res[('a03', V, 'split', 'true')]['mean']),
+                                   np.nan_to_num(res[('a03', V, 'split_own', 'true')]['mean']), rtol=1e-6)
         # each profile is alone in its bin, so removing the bin mean leaves no cost
-        assert np.nansum(res[('a02', V, 'split', 'true')]['mean']) < 1e-8
+        assert np.nansum(res[('a03', V, 'split', 'true')]['mean']) < 1e-8
 
 
 def test_pooled_split_matches_model_cost(tmp_path, capsys):
@@ -210,8 +210,8 @@ def test_pooled_split_matches_model_cost(tmp_path, capsys):
         anom = 0.0
         for src in ('XBT_WOD', 'CTD_WOD'):
             with netCDF4.Dataset(next((out / src).glob('*_vs_model.nc'))) as nc:
-                anom += float(np.nansum(nc[f'a05__a__{V}__split__final__integrated_by_bin'][:]))
-                own = float(np.nansum(nc[f'a05__a__{V}__split_own__final__integrated_by_bin'][:]))
+                anom += float(np.nansum(nc[f'a09__a__{V}__split__final__integrated_by_bin'][:]))
+                own = float(np.nansum(nc[f'a09__a__{V}__split_own__final__integrated_by_bin'][:]))
         assert anom == pytest.approx(ref[V]['anomaly_cost'], rel=1e-6)   # float32 storage
         assert meta['ecco_mean_term']['vs_model'][V]['cost'] == pytest.approx(ref[V]['mean_cost'], rel=1e-9)
         assert meta['ecco_mean_term']['vs_model'][V]['count'] == ref[V]['mean_count']
@@ -223,19 +223,19 @@ def test_pooled_split_matches_model_cost(tmp_path, capsys):
     pa.replot(out)
     assert sorted(p.relative_to(out) for p in out.rglob('*.png')) == figs
     r = pa.load_results(next((out / 'XBT_WOD').glob('*_vs_model.nc')))
-    assert r[('a03', 'T', 'unsplit', 'true')]['count'].sum() == r[('a02', 'T', 'unsplit', 'true')]['count'].sum()
-    # analysis 1 is observations only: identical for every cost type
+    assert r[('a07', 'T', 'unsplit', 'true')]['count'].sum() == r[('a03', 'T', 'unsplit', 'true')]['count'].sum()
+    # analysis 02 is observations only: identical for every cost type
     for src in ('XBT_WOD', 'CTD_WOD'):
         a1 = {}
         for ct in ('vs_clim', 'vs_model'):
             with netCDF4.Dataset(next((out / src).glob(f'*_{ct}.nc'))) as nc:
-                a1[ct] = (nc['a01_T_mean_depth'][:], nc['a01_T_count_depth'][:])
+                a1[ct] = (nc['a02_T_mean_depth'][:], nc['a02_T_count_depth'][:])
         np.testing.assert_array_equal(a1['vs_clim'][1], a1['vs_model'][1])
         np.testing.assert_allclose(a1['vs_clim'][0], a1['vs_model'][0])
 
 
 def test_thickness_weighted_bin_cost():
-    """Analysis 5 thickness-weighted: each profile contributes sum_k c_k dz_k / sum_k dz_k over its
+    """Analysis 09 thickness-weighted: each profile contributes sum_k c_k dz_k / sum_k dz_k over its
     non-empty levels; the bin value is the sum over its profiles."""
     depth = np.array([10, 50, 100, 250, 500], np.float32)
     dz = pa._layer_thickness(depth)
@@ -253,14 +253,14 @@ def test_thickness_weighted_bin_cost():
     res = pa._finalize(acc, depth)
     c1 = np.array([1, 1, 9, 9, 9.])
     expect = 1.0 + (c1 * dz).sum() / dz.sum()          # profile 0: all costs 1, so its weighted mean is 1
-    got = res[('a05tw', 'T', 'unsplit', 'final')]['total'][6]
+    got = res[('a09tw', 'T', 'unsplit', 'final')]['total'][6]
     assert got == pytest.approx(expect)
-    assert res[('a05tw', 'T', 'unsplit', 'final')]['count'][6] == 2
-    assert res[('a05', 'T', 'unsplit', 'final')]['total'][6] == pytest.approx(3 + c1.sum())
+    assert res[('a09tw', 'T', 'unsplit', 'final')]['count'][6] == 2
+    assert res[('a09', 'T', 'unsplit', 'final')]['total'][6] == pytest.approx(3 + c1.sum())
 
 
 def test_clim_years_split():
-    """Analysis 11: points in the climatology's years and after them are tallied separately and add up."""
+    """Analysis 13: points in the climatology's years and after them are tallied separately and add up."""
     depth = np.array([10, 50, 100, 250, 500], np.float32)
     n = 3
     fd = {'n': n, 'depth': depth, 'bin_a': np.array([3, 3, 3]),
@@ -272,10 +272,10 @@ def test_clim_years_split():
     pa._accumulate_file(acc, fd, 'vs_clim', 'unsplit')
     res = pa._finalize(acc, depth)
     k = ('T', 'unsplit', 'true')
-    np.testing.assert_allclose(res[('a11', *k, 'in_clim_years')]['mean'], (1 + 4) / 2)      # 1995 and 2020
-    np.testing.assert_allclose(res[('a11', *k, 'after_clim_years')]['mean'], 16.0)           # 2023
-    total = res[('a11', *k, 'in_clim_years')]['count'] + res[('a11', *k, 'after_clim_years')]['count']
-    np.testing.assert_array_equal(total, res[('a02', *k)]['count'])
+    np.testing.assert_allclose(res[('a13', *k, 'in_clim_years')]['mean'], (1 + 4) / 2)      # 1995 and 2020
+    np.testing.assert_allclose(res[('a13', *k, 'after_clim_years')]['mean'], 16.0)           # 2023
+    total = res[('a13', *k, 'in_clim_years')]['count'] + res[('a13', *k, 'after_clim_years')]['count']
+    np.testing.assert_array_equal(total, res[('a03', *k)]['count'])
 
 
 # ---------------------------------------------------------------------------
@@ -297,10 +297,10 @@ def test_write_nc_creates_valid_file(tmp_path):
     with netCDF4.Dataset(out_nc) as nc:
         for dim in ('depth', 'bin_a', 'hist_bin', 'depth_range'):
             assert dim in nc.dimensions
-        for v in ('a01_T_mean_depth', 'a01_S_mean_depth', 'bias_own_T', 'bias_pooled_S',
-                  'a02__a__T__unsplit__final__mean_depth', 'a02__a__T__split__final__mean_depth',
-                  'a02__a__T__split_own__final__mean_depth',
-                  'a11__a__T__unsplit__true__after_clim_years__mean_depth'):
+        for v in ('a02_T_mean_depth', 'a02_S_mean_depth', 'bias_own_T', 'bias_pooled_S',
+                  'a03__a__T__unsplit__final__mean_depth', 'a03__a__T__split__final__mean_depth',
+                  'a03__a__T__split_own__final__mean_depth',
+                  'a13__a__T__unsplit__true__after_clim_years__mean_depth'):
             assert v in nc.variables, v
         assert nc.split_method == 'cost_profiles_F_pooled_bin_mean'
         assert 'ecco_mean_term_T' in nc.ncattrs()

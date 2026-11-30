@@ -1,7 +1,7 @@
 """
 Profile analysis framework — compute step.
 
-For each obs class (source), read all chain output files and compute the 10
+For each obs class (source), read all chain output files and compute the
 standard analyses.  Save as per-source NetCDF files plus figures.
 
     ecco-insitu profile-analyze --run <run_dir> --out <out_dir>
@@ -13,19 +13,28 @@ standard analyses.  Save as per-source NetCDF files plus figures.
     ecco-insitu profile-analyze --replot --out <out_dir>    # redraw the figures only, from the
                                                             # saved NetCDF (about a minute)
 
-The 10 analyses (per obs class, for each cost type and split/unsplit mode):
+The analyses (per obs class, for each cost type and split/unsplit mode), in six groups:
 
-  1.  Global mean T and S vs depth
-  2.  Global mean T and S cost per datum vs depth, three weight versions (final, nosf, true)
-  3.  Global mean cost per datum vs time  (factors removed = 'true' weight version)
-  4.  Global mean total cost vs time      (final weights)
-  5.  Vertically integrated cost per geodesic bin
-  6.  Vertically integrated cost per datum per geodesic bin  (factors removed)
-  7.  Zonal mean cost per datum vs depth
-  8.  Histogram of per-datum cost
-  9.  Normalized misfit squared (ref - obs)^2/sigma^2 vs depth: analysis 2's 'true' lines on their own axis
-  10. Global mean cost per datum summed into depth ranges
-      (0–100, 0–250, 0–500, 0–700, 0–2000 m)
+  The data
+  1.  Number of observations per month and depth band
+  2.  Global mean T and S vs depth
+  Cost vs depth
+  3.  Cost per datum vs depth, three weight versions (final, nosf, true): ECCO's two terms and the total misfit
+  4.  The ECCO mean term per bin set, and the offsets themselves, vs depth
+  5.  (ref - obs)^2/sigma^2 per datum vs depth: analysis 03's 'true' lines on their own axis
+  6.  Global mean cost per datum over depth ranges from the surface (0–100, 0–250, 0–500, 0–700, 0–2000 m)
+  Cost vs time
+  7.  Global mean cost per datum vs time  (factors removed = 'true' weight version)
+  8.  Total cost vs time                  (final weights)
+  Cost in space
+  9.  Vertically integrated cost per geodesic bin
+  10. Vertically integrated cost per datum per geodesic bin  (factors removed)
+  11. Zonal mean cost per datum vs depth
+  Distribution
+  12. Histogram of per-datum cost
+  Checks and variants
+  13. Cost vs depth, data inside vs after the climatology's years
+  14. ECCO anomaly term with own vs pooled (cost_profiles.F) bin means
 
 Cost types:
   vs_clim    (prof_V - prof_Vclim)²    always
@@ -87,9 +96,9 @@ SPLIT_MODES = ('unsplit', 'split', 'split_own')
 PROFILES_MEAN_INDSAMPLES = 9   # v4r6 data.profiles
 # Which split the core figures show (decision 2026-10-29, see HANDOFF.md): 'own' = each obs class's own
 # bin means (the team's per-class rule); 'pooled' = bin means over all obs classes, as cost_profiles.F.
-# The other one is still computed and shown as a supplemental analysis. Change here or with --split.
+# The other one is still computed and shown in analysis 14. Change here or with --split.
 CORE_SPLIT = 'own'
-# Depth bands for the per-depth maps of analyses 5 and 6 (decision 2026-10-29: bands, not all 97 levels;
+# Depth bands for the per-depth maps of analyses 09 and 10 (decision 2026-10-29: bands, not all 97 levels;
 # see HANDOFF.md). Upper edges in m; 'all' (the whole profile) is always added.
 MAP_DEPTH_BANDS = (50, 100, 250, 500, 1000, 2000, 4000, None)
 # Map viewer (report): sums of the cost per datum (true weights) and data counts per (time block, bin,
@@ -98,13 +107,13 @@ MAP_DEPTH_BANDS = (50, 100, 250, 500, 1000, 2000, 4000, None)
 VIEWER_YEAR0 = 1992
 VIEWER_BLOCK_YEARS = 1
 VIEWER_N_BLOCKS = 35     # 1992-2026
-# Analysis 11: data inside vs after the climatology's years; read from the run's climatology file
+# Analysis 13: data inside vs after the climatology's years; read from the run's climatology file
 # (its 'title', e.g. 'WOA23 1991-2020 ...'); this default is WOA23 decav91C0's
 CLIM_YEARS = (1991, 2020)
 PERIODS = ('in_clim_years', 'after_clim_years')
 COST_TYPES  = ('vs_clim',)   # plus vs_<model name> per model given (run(models=...))
 
-# Areas left out of the MODEL costs (not the climatology's, not analysis 1): profiles whose position falls in one of
+# Areas left out of the MODEL costs (not the climatology's, not analysis 02): profiles whose position falls in one of
 # these Natural Earth marine areas. Decided 2026-11-08 for the team demo: ECCO V5r1's Black Sea is far too warm at
 # depth (about 13.6 C at 1200 m against about 8.9 C observed) and alone gave 25 % of the CTD cost vs V5r1 (6 % of
 # Argo's); V4r6 has no Black Sea at all, so leaving it out keeps the two models comparable. Set to () to keep them.
@@ -112,16 +121,16 @@ MODEL_EXCLUDED_AREAS = ('Black Sea', 'Sea of Azov', 'Sea of Marmara')
 N_BINS   = 10242          # geodesic bin ids 1..10242; index 0 unused
 N_DEPTHS = 97             # expected; actual depth array read from first file
 
-# Analysis 10 depth ranges: upper bound in metres
+# Analysis 06 depth ranges: upper bound in metres
 DEPTH_RANGE_BOUNDS  = [100, 250, 500, 700, 2000]
 DEPTH_RANGE_LABELS  = ['0–100 m', '0–250 m', '0–500 m', '0–700 m', '0–2000 m']
 N_DEPTH_RANGES      = len(DEPTH_RANGE_BOUNDS)
 
-# Analysis 7 latitude bands: 5° bands
+# Analysis 11 latitude bands: 5° bands
 LAT_EDGES    = np.linspace(-90, 90, 37).astype(np.float32)   # 36 bands
 N_LAT_BANDS  = 36
 
-# Analysis 8 histogram: log10(cost) bins
+# Analysis 12 histogram: log10(cost) bins
 HIST_EDGES   = np.linspace(-4, 5, 181)   # 180 bins covering 10^-4 to 10^5
 N_HIST_BINS  = len(HIST_EDGES) - 1
 
@@ -283,11 +292,11 @@ def _weight_versions(w, sf, gamma):
 def _new_acc(n_depths):
     """Fresh accumulator dict for one (source, cost_type) pass."""
     acc = {
-        # --- analysis 1: T/S vs depth (no cost) ---
-        'a01_T_sum':   np.zeros(n_depths),
-        'a01_T_count': np.zeros(n_depths, dtype=np.int64),
-        'a01_S_sum':   np.zeros(n_depths),
-        'a01_S_count': np.zeros(n_depths, dtype=np.int64),
+        # --- analysis 02: T/S vs depth (no cost) ---
+        'a02_T_sum':   np.zeros(n_depths),
+        'a02_T_count': np.zeros(n_depths, dtype=np.int64),
+        'a02_S_sum':   np.zeros(n_depths),
+        'a02_S_count': np.zeros(n_depths, dtype=np.int64),
         # observations (weight > 0) per (month, level), for the time-depth count grid; month = YYYYMM - 199201
         'tdc_T': defaultdict(lambda: np.zeros(n_depths, dtype=np.int64)),
         'tdc_S': defaultdict(lambda: np.zeros(n_depths, dtype=np.int64)),
@@ -301,36 +310,36 @@ def _new_acc(n_depths):
         # --- map viewer: {(V, part): sum and count arrays (N_BLOCKS, N_BINS+1, n_depths)}, created lazily ---
         'viewer': {},
     }
-    # cost analyses: a02..a10, per variable, per weight version, per split mode
+    # cost analyses: a03..a13, per variable, per weight version, per split mode
     for V in VARS:
         for sp in SPLIT_MODES:
             for wv in WEIGHT_VERS:
                 k = (V, sp, wv)
-                # a02: mean cost vs depth   (n_depths,)
-                acc[('a02', *k, 'sum')]   = np.zeros(n_depths)
-                acc[('a02', *k, 'count')] = np.zeros(n_depths, dtype=np.int64)
-                # a03: mean cost per datum vs time  (YYYYMM → running total)
-                acc[('a03', *k, 'sum')]   = defaultdict(float)
-                acc[('a03', *k, 'count')] = defaultdict(int)
-                # a05: integrated cost per bin  (N_BINS+1,)
-                acc[('a05', *k, 'sum')]   = np.zeros(N_BINS + 1)
-                acc[('a05', *k, 'count')] = np.zeros(N_BINS + 1, dtype=np.int64)
-                # a05 per depth band: (N_BANDS, N_BINS+1) sums, point and profile counts
-                acc[('a05b', *k, 'sum')]   = np.zeros((len(MAP_DEPTH_BANDS), N_BINS + 1))
-                acc[('a05b', *k, 'count')] = np.zeros((len(MAP_DEPTH_BANDS), N_BINS + 1), dtype=np.int64)
-                acc[('a05b', *k, 'nprof')] = np.zeros((len(MAP_DEPTH_BANDS), N_BINS + 1), dtype=np.int64)
-                # a05 thickness-weighted: per profile sum_k c_k dz_k / sum_k dz_k (non-empty k), summed per bin
-                acc[('a05tw', *k, 'sum')]   = np.zeros(N_BINS + 1)
-                acc[('a05tw', *k, 'count')] = np.zeros(N_BINS + 1, dtype=np.int64)
-                # a07: zonal mean cost vs depth  (N_LAT_BANDS, n_depths)
-                acc[('a07', *k, 'sum')]   = np.zeros((N_LAT_BANDS, n_depths))
-                acc[('a07', *k, 'count')] = np.zeros((N_LAT_BANDS, n_depths), dtype=np.int64)
-                # a08: histogram of log10 cost  (N_HIST_BINS,)
-                acc[('a08', *k, 'hist')]  = np.zeros(N_HIST_BINS)
-                # a11: cost vs depth, by period relative to the climatology's years
+                # a03: mean cost vs depth   (n_depths,)
+                acc[('a03', *k, 'sum')]   = np.zeros(n_depths)
+                acc[('a03', *k, 'count')] = np.zeros(n_depths, dtype=np.int64)
+                # a07: mean cost per datum vs time  (YYYYMM → running total)
+                acc[('a07', *k, 'sum')]   = defaultdict(float)
+                acc[('a07', *k, 'count')] = defaultdict(int)
+                # a09: integrated cost per bin  (N_BINS+1,)
+                acc[('a09', *k, 'sum')]   = np.zeros(N_BINS + 1)
+                acc[('a09', *k, 'count')] = np.zeros(N_BINS + 1, dtype=np.int64)
+                # a09 per depth band: (N_BANDS, N_BINS+1) sums, point and profile counts
+                acc[('a09b', *k, 'sum')]   = np.zeros((len(MAP_DEPTH_BANDS), N_BINS + 1))
+                acc[('a09b', *k, 'count')] = np.zeros((len(MAP_DEPTH_BANDS), N_BINS + 1), dtype=np.int64)
+                acc[('a09b', *k, 'nprof')] = np.zeros((len(MAP_DEPTH_BANDS), N_BINS + 1), dtype=np.int64)
+                # a09 thickness-weighted: per profile sum_k c_k dz_k / sum_k dz_k (non-empty k), summed per bin
+                acc[('a09tw', *k, 'sum')]   = np.zeros(N_BINS + 1)
+                acc[('a09tw', *k, 'count')] = np.zeros(N_BINS + 1, dtype=np.int64)
+                # a11: zonal mean cost vs depth  (N_LAT_BANDS, n_depths)
+                acc[('a11', *k, 'sum')]   = np.zeros((N_LAT_BANDS, n_depths))
+                acc[('a11', *k, 'count')] = np.zeros((N_LAT_BANDS, n_depths), dtype=np.int64)
+                # a12: histogram of log10 cost  (N_HIST_BINS,)
+                acc[('a12', *k, 'hist')]  = np.zeros(N_HIST_BINS)
+                # a13: cost vs depth, by period relative to the climatology's years
                 for pe in PERIODS:
-                    acc[('a11', *k, pe, 'sum')]   = np.zeros(n_depths)
-                    acc[('a11', *k, pe, 'count')] = np.zeros(n_depths, dtype=np.int64)
+                    acc[('a13', *k, pe, 'sum')]   = np.zeros(n_depths)
+                    acc[('a13', *k, pe, 'count')] = np.zeros(n_depths, dtype=np.int64)
     return acc
 
 
@@ -467,38 +476,38 @@ def _add_costs(acc, V, mode, mf, ok, w, sf, gamma, ym, bi_safe, lb, dz, band=Non
     for wv in WEIGHT_VERS:
         c2d = np.where(ok, mf, 0.0) ** 2 * weights[wv]
         k = (V, mode, wv)
-        np.add.at(acc[('a02', *k, 'sum')],   cols_ok, c2d[ok])
-        np.add.at(acc[('a02', *k, 'count')], cols_ok, 1)
+        np.add.at(acc[('a03', *k, 'sum')],   cols_ok, c2d[ok])
+        np.add.at(acc[('a03', *k, 'count')], cols_ok, 1)
         for pe, okp in period_ok.items():
             cols_p = np.where(okp)[1]
-            np.add.at(acc[('a11', *k, pe, 'sum')],   cols_p, c2d[okp])
-            np.add.at(acc[('a11', *k, pe, 'count')], cols_p, 1)
+            np.add.at(acc[('a13', *k, pe, 'sum')],   cols_p, c2d[okp])
+            np.add.at(acc[('a13', *k, pe, 'count')], cols_p, 1)
         c_per_prof = np.where(ok, c2d, 0.0).sum(axis=1)
         n_per_prof = ok.sum(axis=1).astype(np.int64)
         for i in np.nonzero(n_per_prof)[0]:
             ymv = int(ym[i])
-            acc[('a03', *k, 'sum')][ymv]   += float(c_per_prof[i])
-            acc[('a03', *k, 'count')][ymv] += int(n_per_prof[i])
-        np.add.at(acc[('a05', *k, 'sum')],   bi_safe, c_per_prof)
-        np.add.at(acc[('a05', *k, 'count')], bi_safe, n_per_prof)
+            acc[('a07', *k, 'sum')][ymv]   += float(c_per_prof[i])
+            acc[('a07', *k, 'count')][ymv] += int(n_per_prof[i])
+        np.add.at(acc[('a09', *k, 'sum')],   bi_safe, c_per_prof)
+        np.add.at(acc[('a09', *k, 'count')], bi_safe, n_per_prof)
         for j in range(len(MAP_DEPTH_BANDS)):
             okj = ok & (band == j)[None, :]
             nj = okj.sum(axis=1)
             if nj.any():
-                np.add.at(acc[('a05b', *k, 'sum')][j],   bi_safe, np.where(okj, c2d, 0.0).sum(axis=1))
-                np.add.at(acc[('a05b', *k, 'count')][j], bi_safe, nj)
-                np.add.at(acc[('a05b', *k, 'nprof')][j], bi_safe, (nj > 0).astype(np.int64))
+                np.add.at(acc[('a09b', *k, 'sum')][j],   bi_safe, np.where(okj, c2d, 0.0).sum(axis=1))
+                np.add.at(acc[('a09b', *k, 'count')][j], bi_safe, nj)
+                np.add.at(acc[('a09b', *k, 'nprof')][j], bi_safe, (nj > 0).astype(np.int64))
         tw = (np.where(ok, c2d, 0.0) * dz_ok).sum(axis=1)[has] / dz_tot[has]
-        np.add.at(acc[('a05tw', *k, 'sum')],   bi_safe[has], tw)
-        np.add.at(acc[('a05tw', *k, 'count')], bi_safe[has], 1)
+        np.add.at(acc[('a09tw', *k, 'sum')],   bi_safe[has], tw)
+        np.add.at(acc[('a09tw', *k, 'count')], bi_safe[has], 1)
         if rows_ok.size:
             flat_idx = lb[rows_ok] * n_d + cols_ok
-            np.add.at(acc[('a07', *k, 'sum')].ravel(),   flat_idx, c2d[ok])
-            np.add.at(acc[('a07', *k, 'count')].ravel(), flat_idx, 1)
+            np.add.at(acc[('a11', *k, 'sum')].ravel(),   flat_idx, c2d[ok])
+            np.add.at(acc[('a11', *k, 'count')].ravel(), flat_idx, 1)
         pos = c2d[ok & (c2d > 0)]
         if pos.size:
             hist, _ = np.histogram(np.log10(pos), bins=HIST_EDGES)
-            acc[('a08', *k, 'hist')] += hist
+            acc[('a12', *k, 'hist')] += hist
 
 
 def _add_viewer(acc, V, part, mf, ok, w, sf, gamma, ym, bi_safe):
@@ -576,7 +585,7 @@ def _in_excluded_area(lon, lat):
 def _accumulate_file(acc, fd, cost_type, pass_, biases=None, pooled=None):
     """Add one file to the accumulators of one cost type.
 
-    ``pass_ = 'unsplit'``: unsplit costs, analysis 1, the class's own bias sums, and (if given) the
+    ``pass_ = 'unsplit'``: unsplit costs, analysis 02, the class's own bias sums, and (if given) the
     ``pooled`` sums over all obs classes. ``pass_ = 'split'``: the split costs, one per entry of
     ``biases`` ({split mode: {V: (N_BINS+1, n_depths) bias, NaN where undefined}}).
     """
@@ -594,11 +603,11 @@ def _accumulate_file(acc, fd, cost_type, pass_, biases=None, pooled=None):
         if val is None or fd[f'clim_{V}'] is None or w is None:
             continue
         if pass_ == 'unsplit':
-            # analysis 1: observations only, the same for every cost type
+            # analysis 02: observations only, the same for every cost type
             obs = ~_is_fill_value(val) & ~_is_fill_weight(w) & (w > 0)
             cols = np.where(obs)[1]
-            np.add.at(acc[f'a01_{V}_sum'],   cols, val[obs])
-            np.add.at(acc[f'a01_{V}_count'], cols, 1)
+            np.add.at(acc[f'a02_{V}_sum'],   cols, val[obs])
+            np.add.at(acc[f'a02_{V}_count'], cols, 1)
             rows_o = np.where(obs)[0]; ymo = _yyyymm(fd['ymd'])[rows_o]
             for m in np.unique(ymo):
                 np.add.at(acc[f'tdc_{V}'][int(m)], cols[ymo == m], 1)
@@ -654,13 +663,13 @@ def _finalize(acc, depth):
         res['tdc'][V] = {'yyyymm': np.array(months, np.int32),
                          'count': np.array([d[m] for m in months], np.int64).reshape(len(months), n_d)}
 
-    # analysis 1
-    res['a01'] = {}
+    # analysis 02
+    res['a02'] = {}
     for V in VARS:
-        s = acc[f'a01_{V}_sum']
-        c = acc[f'a01_{V}_count']
+        s = acc[f'a02_{V}_sum']
+        c = acc[f'a02_{V}_count']
         with np.errstate(invalid='ignore'):
-            res['a01'][V] = {'mean': np.where(c > 0, s / c, np.nan), 'count': c.copy()}
+            res['a02'][V] = {'mean': np.where(c > 0, s / c, np.nan), 'count': c.copy()}
 
     # biases (for documentation)
     res['bias'] = {}
@@ -676,86 +685,86 @@ def _finalize(acc, depth):
     # the split's mean term per (bin, depth), with this class's own bin means (see _mean_term)
     res['meanterm'] = {(V, wv): _mean_term(acc['own_pooled'][V], wv) for V in VARS for wv in WEIGHT_VERS}
 
-    # analyses 2–10
+    # analyses 03–13
     for V in VARS:
         for sp in SPLIT_MODES:
             for wv in WEIGHT_VERS:
                 k = (V, sp, wv)
-                # a02: mean cost vs depth
-                s = acc[('a02', *k, 'sum')]
-                c = acc[('a02', *k, 'count')]
+                # a03: mean cost vs depth
+                s = acc[('a03', *k, 'sum')]
+                c = acc[('a03', *k, 'count')]
                 with np.errstate(invalid='ignore'):
-                    res[('a02', *k)] = {'mean': np.where(c > 0, s / c, np.nan), 'count': c.copy()}
+                    res[('a03', *k)] = {'mean': np.where(c > 0, s / c, np.nan), 'count': c.copy()}
 
-                # a03: mean cost per datum vs time
-                ym_d = acc[('a03', *k, 'sum')]
-                cn_d = acc[('a03', *k, 'count')]
+                # a07: mean cost per datum vs time
+                ym_d = acc[('a07', *k, 'sum')]
+                cn_d = acc[('a07', *k, 'count')]
                 yms = sorted(ym_d.keys())
                 with np.errstate(invalid='ignore'):
-                    a03_vals = np.array([ym_d[y] / cn_d[y] if cn_d[y] > 0 else np.nan for y in yms])
-                res[('a03', *k)] = {'yyyymm': np.array(yms, dtype=np.int32),
-                                    'mean_per_datum': a03_vals,
+                    a07_vals = np.array([ym_d[y] / cn_d[y] if cn_d[y] > 0 else np.nan for y in yms])
+                res[('a07', *k)] = {'yyyymm': np.array(yms, dtype=np.int32),
+                                    'mean_per_datum': a07_vals,
                                     'count': np.array([cn_d[y] for y in yms], dtype=np.int64)}
 
-                # a04: total cost vs time (same accumulators as a03 — see comment below)
-                # a04 accumulates the same sum and count, but is reported as total cost
+                # a08: total cost vs time (same accumulators as a07 — see comment below)
+                # a08 accumulates the same sum and count, but is reported as total cost
                 # (not normalised by count); same dict for sum
-                res[('a04', *k)] = {'yyyymm': np.array(yms, dtype=np.int32),
+                res[('a08', *k)] = {'yyyymm': np.array(yms, dtype=np.int32),
                                     'total': np.array([ym_d[y] for y in yms]),
                                     'count': np.array([cn_d[y] for y in yms], dtype=np.int64)}
 
-                # a05: integrated cost per bin
-                s5 = acc[('a05', *k, 'sum')]
-                c5 = acc[('a05', *k, 'count')]
+                # a09: integrated cost per bin
+                s5 = acc[('a09', *k, 'sum')]
+                c5 = acc[('a09', *k, 'count')]
                 with np.errstate(invalid='ignore'):
-                    res[('a05', *k)] = {
+                    res[('a09', *k)] = {
                         'total':     np.where(c5[1:] > 0, s5[1:], np.nan),    # bins 1..N_BINS; NaN if empty
                         'per_datum': np.where(c5[1:] > 0, s5[1:] / c5[1:], np.nan),
                         'count':     c5[1:].copy().astype(np.int64),
                     }
-                sb, cb, pb = (acc[('a05b', *k, x)] for x in ('sum', 'count', 'nprof'))
+                sb, cb, pb = (acc[('a09b', *k, x)] for x in ('sum', 'count', 'nprof'))
                 with np.errstate(invalid='ignore', divide='ignore'):
-                    res[('a05b', *k)] = {'total': np.where(cb[:, 1:] > 0, sb[:, 1:], np.nan),
+                    res[('a09b', *k)] = {'total': np.where(cb[:, 1:] > 0, sb[:, 1:], np.nan),
                                          'per_datum': np.where(cb[:, 1:] > 0, sb[:, 1:] / cb[:, 1:], np.nan),
                                          'count': cb[:, 1:].copy(), 'nprof': pb[:, 1:].copy()}
-                st = acc[('a05tw', *k, 'sum')]
-                ct_ = acc[('a05tw', *k, 'count')]
-                res[('a05tw', *k)] = {'total': np.where(ct_[1:] > 0, st[1:], np.nan),
+                st = acc[('a09tw', *k, 'sum')]
+                ct_ = acc[('a09tw', *k, 'count')]
+                res[('a09tw', *k)] = {'total': np.where(ct_[1:] > 0, st[1:], np.nan),
                                       'count': ct_[1:].copy().astype(np.int64)}
 
-                # a07: zonal mean cost vs depth
-                s7 = acc[('a07', *k, 'sum')]
-                c7 = acc[('a07', *k, 'count')]
+                # a11: zonal mean cost vs depth
+                s7 = acc[('a11', *k, 'sum')]
+                c7 = acc[('a11', *k, 'count')]
                 with np.errstate(invalid='ignore'):
-                    res[('a07', *k)] = {'mean': np.where(c7 > 0, s7 / c7, np.nan), 'count': c7.copy()}
+                    res[('a11', *k)] = {'mean': np.where(c7 > 0, s7 / c7, np.nan), 'count': c7.copy()}
 
-                # a08: histogram
-                res[('a08', *k)] = acc[('a08', *k, 'hist')].copy()
+                # a12: histogram
+                res[('a12', *k)] = acc[('a12', *k, 'hist')].copy()
 
-                # a09: same as a02 (cost per datum vs depth) — referenced from a02 with 'true'
-                # (no separate accumulator; figure will use a02 'true')
+                # a05: same as a03 (cost per datum vs depth) — referenced from a03 with 'true'
+                # (no separate accumulator; figure will use a03 'true')
 
-                # a10: depth-range summaries from a02
-                a02_mean = res[('a02', *k)]['mean']
-                a02_cnt  = res[('a02', *k)]['count']
+                # a06: depth-range summaries from a03
+                a03_mean = res[('a03', *k)]['mean']
+                a03_cnt  = res[('a03', *k)]['count']
                 depth_ranges = []
                 for bound in DEPTH_RANGE_BOUNDS:
                     mask = depth <= bound
-                    n_pts = a02_cnt[mask].sum()
+                    n_pts = a03_cnt[mask].sum()
                     if n_pts > 0:
-                        val = np.nansum(a02_mean[mask] * a02_cnt[mask]) / n_pts
+                        val = np.nansum(a03_mean[mask] * a03_cnt[mask]) / n_pts
                     else:
                         val = np.nan
                     depth_ranges.append(val)
-                res[('a10', *k)] = np.array(depth_ranges)
+                res[('a06', *k)] = np.array(depth_ranges)
 
-                # a11: cost vs depth by period, and its 0-2000 m mean
+                # a13: cost vs depth by period, and its 0-2000 m mean
                 for pe in PERIODS:
-                    s11 = acc[('a11', *k, pe, 'sum')]
-                    c11 = acc[('a11', *k, pe, 'count')]
+                    s11 = acc[('a13', *k, pe, 'sum')]
+                    c11 = acc[('a13', *k, pe, 'count')]
                     top = depth <= DEPTH_RANGE_BOUNDS[-1]
                     with np.errstate(invalid='ignore'):
-                        res[('a11', *k, pe)] = {
+                        res[('a13', *k, pe)] = {
                             'mean': np.where(c11 > 0, s11 / c11, np.nan), 'count': c11.copy(),
                             'mean_0_2000': s11[top].sum() / c11[top].sum() if c11[top].sum() else np.nan}
 
@@ -772,7 +781,7 @@ def _write_nc(res, source, run_ts, path, cost_types_used, pooled_sources=None):
     # collect all yyyymm keys across all (V, sp, wv, cost_type)
     all_ym = set()
     for k in res:
-        if isinstance(k, tuple) and k[0] == 'a03':
+        if isinstance(k, tuple) and k[0] == 'a07':
             all_ym.update(res[k]['yyyymm'].tolist())
     months = np.array(sorted(all_ym), dtype=np.int32)
 
@@ -790,7 +799,7 @@ def _write_nc(res, source, run_ts, path, cost_types_used, pooled_sources=None):
             ),
             'split_pooled_over': ', '.join(pooled_sources or [source]),
             'profiles_mean_indsamples': PROFILES_MEAN_INDSAMPLES,
-            'a11_clim_years': f'{CLIM_YEARS[0]}-{CLIM_YEARS[1]}',
+            'a13_clim_years': f'{CLIM_YEARS[0]}-{CLIM_YEARS[1]}',
             'weight_versions': 'final = gamma*sf*(dV/sigma)^2; nosf = gamma*(dV/sigma)^2; true = (dV/sigma)^2',
             'cost_types_used': ', '.join(cost_types_used),
             'created': datetime.datetime.now().isoformat(timespec='seconds'),
@@ -825,12 +834,12 @@ def _write_nc(res, source, run_ts, path, cost_types_used, pooled_sources=None):
         for i, lbl in enumerate(DEPTH_RANGE_LABELS):
             labels_var[i] = lbl
 
-        # analysis 1
-        cv('a01_T_mean_depth', res['a01']['T']['mean'], ('depth',), 'f4',
+        # analysis 02
+        cv('a02_T_mean_depth', res['a02']['T']['mean'], ('depth',), 'f4',
            long_name='Global mean T vs depth (all weighted observations; the same for every cost type)')
-        cv('a01_S_mean_depth', res['a01']['S']['mean'], ('depth',), 'f4',
+        cv('a02_S_mean_depth', res['a02']['S']['mean'], ('depth',), 'f4',
            long_name='Global mean S vs depth (all weighted observations; the same for every cost type)')
-        nc.createVariable('a01_T_count_depth', 'i8', ('depth',))[:] = res['a01']['T']['count']
+        nc.createVariable('a02_T_count_depth', 'i8', ('depth',))[:] = res['a02']['T']['count']
         # observations per (month, level), for the time-depth count grid
         for V in VARS:
             t = res.get('tdc', {}).get(V)
@@ -842,7 +851,7 @@ def _write_nc(res, source, run_ts, path, cost_types_used, pooled_sources=None):
             x = nc.createVariable(f'tdc_{V}_count', 'i4', (dim, 'depth'), zlib=True)
             x[:] = t['count']
             x.long_name = f'number of {V} observations with weight > 0 per month and depth level (the same for every cost type)'
-        nc.createVariable('a01_S_count_depth', 'i8', ('depth',))[:] = res['a01']['S']['count']
+        nc.createVariable('a02_S_count_depth', 'i8', ('depth',))[:] = res['a02']['S']['count']
 
         mb = nc.createVariable('map_band_label', str, ('map_band',))
         for i, lbl in enumerate(map_band_labels()):
@@ -888,10 +897,10 @@ def _write_nc(res, source, run_ts, path, cost_types_used, pooled_sources=None):
         # the split's mean term, this class's own bin means (per bin and level, and its mean over bins)
         for (V, wv), mt in res.get('meanterm', {}).items():
             cv(f'meanterm__{V}__{wv}__by_bin_depth', mt['cost'][1:], ('bin_a', 'depth'), 'f4',
-               long_name=f'[a02] {V} split mean term w_mean*(mean(Vref)-mean(V))^2 per (bin, level), '
+               long_name=f'[a03] {V} split mean term w_mean*(mean(Vref)-mean(V))^2 per (bin, level), '
                          f'own bin means ({wv})')
             cv(f'meanterm__{V}__{wv}__mean_depth', mt['per_depth'], ('depth',), 'f4',
-               long_name=f'[a02] {V} split mean term, mean over bins at each level ({wv})')
+               long_name=f'[a03] {V} split mean term, mean over bins at each level ({wv})')
             nc.createVariable(f'meanterm__{V}__{wv}__nbins_depth', 'i8', ('depth',))[:] = mt['nbins']
 
         # biases
@@ -908,77 +917,77 @@ def _write_nc(res, source, run_ts, path, cost_types_used, pooled_sources=None):
                 nc.setncattr(f'ecco_mean_term_{V}', pl['mean_cost'])
                 nc.setncattr(f'ecco_mean_term_count_{V}', pl['mean_count'])
 
-        # analyses 2–10
+        # analyses 03–13
         for V in VARS:
             for sp in SPLIT_MODES:
                 for wv in WEIGHT_VERS:
                     k = (V, sp, wv)
                     pfx = f'a__{V}__{sp}__{wv}'
 
-                    # a02
-                    r2 = res[('a02', *k)]
-                    cv(f'a02__{pfx}__mean_depth', r2['mean'], ('depth',), 'f4',
-                       long_name=f'[a02] {V} mean cost vs depth ({sp}, {wv})')
-                    nc.createVariable(f'a02__{pfx}__count_depth', 'i8', ('depth',))[:] = r2['count']
-
                     # a03
-                    r3 = res[('a03', *k)]
+                    r2 = res[('a03', *k)]
+                    cv(f'a03__{pfx}__mean_depth', r2['mean'], ('depth',), 'f4',
+                       long_name=f'[a03] {V} mean cost vs depth ({sp}, {wv})')
+                    nc.createVariable(f'a03__{pfx}__count_depth', 'i8', ('depth',))[:] = r2['count']
+
+                    # a07
+                    r3 = res[('a07', *k)]
                     ym_idx = np.searchsorted(months, r3['yyyymm'])
                     tmp3 = np.full(len(months), np.nan, dtype=np.float32)
                     tmp3[ym_idx] = r3['mean_per_datum']
-                    cv(f'a03__{pfx}__mean_per_datum_time', tmp3, ('month',), 'f4',
-                       long_name=f'[a03] {V} mean cost per datum vs time ({sp}, {wv})')
+                    cv(f'a07__{pfx}__mean_per_datum_time', tmp3, ('month',), 'f4',
+                       long_name=f'[a07] {V} mean cost per datum vs time ({sp}, {wv})')
                     cnt3 = np.zeros(len(months), dtype=np.int64)
                     cnt3[ym_idx] = r3['count']
-                    nc.createVariable(f'a03__{pfx}__count_time', 'i8', ('month',))[:] = cnt3
-
-                    # a04
-                    r4 = res[('a04', *k)]
-                    tmp4 = np.full(len(months), np.nan, dtype=np.float32)
-                    tmp4[ym_idx] = r4['total']
-                    cv(f'a04__{pfx}__total_cost_time', tmp4, ('month',), 'f4',
-                       long_name=f'[a04] {V} total cost vs time ({sp}, {wv})')
-
-                    # a05
-                    r5 = res[('a05', *k)]
-                    cv(f'a05__{pfx}__integrated_by_bin', r5['total'], ('bin_a',), 'f4',
-                       long_name=f'[a05] {V} vertically integrated cost per geodesic bin ({sp}, {wv})')
-                    cv(f'a06__{pfx}__per_datum_by_bin', r5['per_datum'], ('bin_a',), 'f4',
-                       long_name=f'[a06] {V} integrated cost per datum per geodesic bin ({sp}, {wv})')
-                    nc.createVariable(f'a05__{pfx}__count_bin', 'i8', ('bin_a',))[:] = r5['count']
-                    rt = res[('a05tw', *k)]
-                    cv(f'a05tw__{pfx}__thickness_weighted_by_bin', rt['total'], ('bin_a',), 'f4',
-                       long_name=f'[a05] {V} cost per geodesic bin, thickness weighted: sum over profiles of '
-                                 f'sum_k c_k dz_k / sum_k dz_k (non-empty levels) ({sp}, {wv})')
-                    nc.createVariable(f'a05tw__{pfx}__profiles_bin', 'i8', ('bin_a',))[:] = rt['count']
-                    if ('a05b', *k) in res:
-                        rb = res[('a05b', *k)]
-                        cv(f'a05b__{pfx}__total_band_bin', rb['total'], ('map_band', 'bin_a'), 'f4',
-                           long_name=f'[a05] {V} cost per geodesic bin and depth band ({sp}, {wv})')
-                        nc.createVariable(f'a05b__{pfx}__count_band_bin', 'i8', ('map_band', 'bin_a'),
-                                          zlib=True)[:] = rb['count']
-                        nc.createVariable(f'a05b__{pfx}__nprof_band_bin', 'i8', ('map_band', 'bin_a'),
-                                          zlib=True)[:] = rb['nprof']
-
-                    # a07
-                    r7 = res[('a07', *k)]
-                    cv(f'a07__{pfx}__zonal_mean_depth', r7['mean'], ('lat_band', 'depth'), 'f4',
-                       long_name=f'[a07] {V} zonal mean cost per datum vs depth ({sp}, {wv})')
+                    nc.createVariable(f'a07__{pfx}__count_time', 'i8', ('month',))[:] = cnt3
 
                     # a08
-                    nc.createVariable(f'a08__{pfx}__histogram', 'f4', ('hist_bin',)
-                                      )[:] = res[('a08', *k)]
+                    r4 = res[('a08', *k)]
+                    tmp4 = np.full(len(months), np.nan, dtype=np.float32)
+                    tmp4[ym_idx] = r4['total']
+                    cv(f'a08__{pfx}__total_cost_time', tmp4, ('month',), 'f4',
+                       long_name=f'[a08] {V} total cost vs time ({sp}, {wv})')
 
-                    # a10
-                    cv(f'a10__{pfx}__by_depth_range', res[('a10', *k)], ('depth_range',), 'f4',
-                       long_name=f'[a10] {V} mean cost per datum by depth range ({sp}, {wv})')
+                    # a09
+                    r5 = res[('a09', *k)]
+                    cv(f'a09__{pfx}__integrated_by_bin', r5['total'], ('bin_a',), 'f4',
+                       long_name=f'[a09] {V} vertically integrated cost per geodesic bin ({sp}, {wv})')
+                    cv(f'a10__{pfx}__per_datum_by_bin', r5['per_datum'], ('bin_a',), 'f4',
+                       long_name=f'[a10] {V} integrated cost per datum per geodesic bin ({sp}, {wv})')
+                    nc.createVariable(f'a09__{pfx}__count_bin', 'i8', ('bin_a',))[:] = r5['count']
+                    rt = res[('a09tw', *k)]
+                    cv(f'a09tw__{pfx}__thickness_weighted_by_bin', rt['total'], ('bin_a',), 'f4',
+                       long_name=f'[a09] {V} cost per geodesic bin, thickness weighted: sum over profiles of '
+                                 f'sum_k c_k dz_k / sum_k dz_k (non-empty levels) ({sp}, {wv})')
+                    nc.createVariable(f'a09tw__{pfx}__profiles_bin', 'i8', ('bin_a',))[:] = rt['count']
+                    if ('a09b', *k) in res:
+                        rb = res[('a09b', *k)]
+                        cv(f'a09b__{pfx}__total_band_bin', rb['total'], ('map_band', 'bin_a'), 'f4',
+                           long_name=f'[a09] {V} cost per geodesic bin and depth band ({sp}, {wv})')
+                        nc.createVariable(f'a09b__{pfx}__count_band_bin', 'i8', ('map_band', 'bin_a'),
+                                          zlib=True)[:] = rb['count']
+                        nc.createVariable(f'a09b__{pfx}__nprof_band_bin', 'i8', ('map_band', 'bin_a'),
+                                          zlib=True)[:] = rb['nprof']
 
                     # a11
+                    r7 = res[('a11', *k)]
+                    cv(f'a11__{pfx}__zonal_mean_depth', r7['mean'], ('lat_band', 'depth'), 'f4',
+                       long_name=f'[a11] {V} zonal mean cost per datum vs depth ({sp}, {wv})')
+
+                    # a12
+                    nc.createVariable(f'a12__{pfx}__histogram', 'f4', ('hist_bin',)
+                                      )[:] = res[('a12', *k)]
+
+                    # a06
+                    cv(f'a06__{pfx}__by_depth_range', res[('a06', *k)], ('depth_range',), 'f4',
+                       long_name=f'[a06] {V} mean cost per datum by depth range ({sp}, {wv})')
+
+                    # a13
                     for pe in PERIODS:
-                        r11 = res[('a11', *k, pe)]
-                        cv(f'a11__{pfx}__{pe}__mean_depth', r11['mean'], ('depth',), 'f4',
-                           long_name=f'[a11] {V} mean cost per datum vs depth, {pe} ({sp}, {wv})')
-                        nc.createVariable(f'a11__{pfx}__{pe}__count_depth', 'i8', ('depth',))[:] = r11['count']
+                        r11 = res[('a13', *k, pe)]
+                        cv(f'a13__{pfx}__{pe}__mean_depth', r11['mean'], ('depth',), 'f4',
+                           long_name=f'[a13] {V} mean cost per datum vs depth, {pe} ({sp}, {wv})')
+                        nc.createVariable(f'a13__{pfx}__{pe}__count_depth', 'i8', ('depth',))[:] = r11['count']
 
     print(f'  wrote {path}')
 
@@ -999,8 +1008,10 @@ _TS_SP_COLOR = {
 }
 _SP_MARKER = {'unsplit': '', 'split': ''}
 # Only suppress depth levels with zero observations. The Mediterranean spike in XBT below
-# ~2200 m (T ≈ 13 °C) is real data and is explained in the report's Analysis 1 note.
+# ~2200 m (T ≈ 13 °C) is real data and is explained in the report's Analysis 02 note.
 _MIN_DEPTH_COUNT = 1
+# Analysis 04: a level's mean over bin sets is drawn only with at least this many bin sets
+_MIN_BIN_SETS = 30
 
 
 # Fixed margins (fractions of the figure): every cost type of a figure is then saved at the same size
@@ -1054,8 +1065,8 @@ def _p98(arrays):
     return float(vmax) if np.isfinite(vmax) and vmax > 0 else 1.0
 
 
-def _binned(res, V, wv, field, key='a05'):
-    """Per-bin map values (analyses 5/6), NaN in bins with no data."""
+def _binned(res, V, wv, field, key='a09'):
+    """Per-bin map values (analyses 09/10), NaN in bins with no data."""
     r = res[(key, V, 'unsplit', wv)]
     return np.where(r['count'] > 0, r[field], np.nan)
 
@@ -1065,54 +1076,54 @@ def _shared_limits(results):
     rs = list(results.values())
     lims = {}
     for V in VARS:
-        lims[('a01', V)] = _pad(_span(
-            [np.where(r['a01'][V]['count'] >= _MIN_DEPTH_COUNT, r['a01'][V]['mean'], np.nan) for r in rs]))
-        for an, wvs in (('02', WEIGHT_VERS), ('09', ('true',))):
+        lims[('a02', V)] = _pad(_span(
+            [np.where(r['a02'][V]['count'] >= _MIN_DEPTH_COUNT, r['a02'][V]['mean'], np.nan) for r in rs]))
+        for an, wvs in (('03', WEIGHT_VERS), ('05', ('true',))):
             lims[(f'a{an}', V)] = _pad(_span(
-                [np.where(r[('a02', V, sp, wv)]['count'] >= _MIN_DEPTH_COUNT, r[('a02', V, sp, wv)]['mean'], np.nan)
+                [np.where(r[('a03', V, sp, wv)]['count'] >= _MIN_DEPTH_COUNT, r[('a03', V, sp, wv)]['mean'], np.nan)
                  for r in rs for sp in SPLIT_MODES for wv in wvs]
-                + ([np.where(r[('a02', V, 'split_own', wv)]['count'] >= _MIN_DEPTH_COUNT,
-                             mean_term_per_datum(r['meanterm'][(V, wv)], r[('a02', V, 'split_own', wv)]['count'])
-                             + r[('a02', V, 'split_own', wv)]['mean'], np.nan)
-                    for r in rs for wv in wvs if (V, wv) in r.get('meanterm', {})] if an == '02' else [])), zero=True)
-        lims[('a03', V)] = _pad(_span([r[('a03', V, sp, 'true')]['mean_per_datum']
+                + ([np.where(r[('a03', V, 'split_own', wv)]['count'] >= _MIN_DEPTH_COUNT,
+                             mean_term_per_datum(r['meanterm'][(V, wv)], r[('a03', V, 'split_own', wv)]['count'])
+                             + r[('a03', V, 'split_own', wv)]['mean'], np.nan)
+                    for r in rs for wv in wvs if (V, wv) in r.get('meanterm', {})] if an == '03' else [])), zero=True)
+        lims[('a07', V)] = _pad(_span([r[('a07', V, sp, 'true')]['mean_per_datum']
                                        for r in rs for sp in SPLIT_MODES]), zero=True)
-        s4 = _span([r[('a04', V, 'unsplit', wv)]['total'] for r in rs for wv in WEIGHT_VERS], positive=True)
-        lims[('a04', V)] = None if s4 is None else (s4[0] / 1.5, s4[1] * 1.5)
-        lims[('a05', V)] = _p98([_binned(r, V, 'final', 'total') for r in rs])
-        lims[('a05tw', V)] = _p98([_binned(r, V, 'final', 'total', 'a05tw') for r in rs])
-        lims[('a06', V)] = _p98([_binned(r, V, 'true', 'per_datum') for r in rs])
+        s4 = _span([r[('a08', V, 'unsplit', wv)]['total'] for r in rs for wv in WEIGHT_VERS], positive=True)
+        lims[('a08', V)] = None if s4 is None else (s4[0] / 1.5, s4[1] * 1.5)
+        lims[('a09', V)] = _p98([_binned(r, V, 'final', 'total') for r in rs])
+        lims[('a09tw', V)] = _p98([_binned(r, V, 'final', 'total', 'a09tw') for r in rs])
+        lims[('a10', V)] = _p98([_binned(r, V, 'true', 'per_datum') for r in rs])
         for j in range(len(MAP_DEPTH_BANDS)):
             def band_vals(r, wv, field):
-                rb = r.get(('a05b', V, 'unsplit', wv))
+                rb = r.get(('a09b', V, 'unsplit', wv))
                 return np.full(N_BINS, np.nan) if rb is None else np.where(rb['count'][j] > 0, rb[field][j], np.nan)
-            lims[('a05', V, j)] = _p98([band_vals(r, 'final', 'total') for r in rs])
-            lims[('a06', V, j)] = _p98([band_vals(r, 'true', 'per_datum') for r in rs])
-        # analysis 7: one color scale for the three parts (all per datum of the band and level now)
-        lims[('a07', V)] = _p98([z for r in rs for part in ('unsplit', 'anomaly', 'mean')
+            lims[('a09', V, j)] = _p98([band_vals(r, 'final', 'total') for r in rs])
+            lims[('a10', V, j)] = _p98([band_vals(r, 'true', 'per_datum') for r in rs])
+        # analysis 11: one color scale for the three parts (all per datum of the band and level now)
+        lims[('a11', V)] = _p98([z for r in rs for part in ('unsplit', 'anomaly', 'mean')
                                  for z in [_zonal(r, V, part, 'split_own')] if z is not None] or [np.full(1, np.nan)])
-        lims[('a06mean', V)] = _p98([v for r in rs for v in [_bin_part(r, V, 'mean', 'split_own')] if v is not None]
+        lims[('a10mean', V)] = _p98([v for r in rs for v in [_bin_part(r, V, 'mean', 'split_own')] if v is not None]
                                     or [np.full(N_BINS, np.nan)])
         for j in range(len(MAP_DEPTH_BANDS)):
-            lims[('a06mean', V, j)] = _p98([v for r in rs for v in [_bin_part(r, V, 'mean', 'split_own', j)]
+            lims[('a10mean', V, j)] = _p98([v for r in rs for v in [_bin_part(r, V, 'mean', 'split_own', j)]
                                             if v is not None] or [np.full(N_BINS, np.nan)])
-        lims[('a08', V)] = _pad(_span([h / h.sum() for r in rs for wv in WEIGHT_VERS
-                                       for h in [r[('a08', V, 'unsplit', wv)]] if h.sum() > 0]), zero=True)
-        lims[('a11', V)] = _pad(_span([np.where(r[('a11', V, sp, 'true', pe)]['count'] > 0,
-                                                r[('a11', V, sp, 'true', pe)]['mean'], np.nan)
+        lims[('a12', V)] = _pad(_span([h / h.sum() for r in rs for wv in WEIGHT_VERS
+                                       for h in [r[('a12', V, 'unsplit', wv)]] if h.sum() > 0]), zero=True)
+        lims[('a13', V)] = _pad(_span([np.where(r[('a13', V, sp, 'true', pe)]['count'] > 0,
+                                                r[('a13', V, sp, 'true', pe)]['mean'], np.nan)
                                        for r in rs for sp in SPLIT_MODES for pe in PERIODS]), zero=True)
-        lims[('a10', V)] = _pad(_span([r[('a10', V, sp, 'true')] for r in rs for sp in SPLIT_MODES]),
+        lims[('a06', V)] = _pad(_span([r[('a06', V, sp, 'true')] for r in rs for sp in SPLIT_MODES]),
                                 frac=0.1, zero=True)
-    for an, key in (('a01', None), ('a02', ('a02', 'unsplit', 'final'))):
-        lims[(an, 'n')] = _log_lim([r['a01'][V]['count'] if key is None else r[(key[0], V, *key[1:])]['count']
+    for an, key in (('a02', None), ('a03', ('a03', 'unsplit', 'final'))):
+        lims[(an, 'n')] = _log_lim([r['a02'][V]['count'] if key is None else r[(key[0], V, *key[1:])]['count']
                                     for r in rs for V in VARS])
-    lims[('a11', 'n')] = _log_lim([r[('a11', V, 'unsplit', 'true', pe)]['count'] for r in rs for V in VARS
+    lims[('a13', 'n')] = _log_lim([r[('a13', V, 'unsplit', 'true', pe)]['count'] for r in rs for V in VARS
                                    for pe in PERIODS])
-    nps = [r[('a05tw', V, 'unsplit', 'true')]['count'] for r in rs for V in VARS if ('a05tw', V, 'unsplit', 'true') in r]
+    nps = [r[('a09tw', V, 'unsplit', 'true')]['count'] for r in rs for V in VARS if ('a09tw', V, 'unsplit', 'true') in r]
     s_np = _span(nps, positive=True)
-    lims[('a06', 'nprof')] = None if s_np is None else (1, max(s_np[1], 10))
-    lims[('a04', 'n')] = _log_lim([r[('a03', V, 'unsplit', 'true')]['count'] for r in rs for V in VARS])
-    lims['year'] = _pad(_span([_decimal_year(r[('a03', V, sp, 'true')]['yyyymm'])
+    lims[('a10', 'nprof')] = None if s_np is None else (1, max(s_np[1], 10))
+    lims[('a08', 'n')] = _log_lim([r[('a07', V, 'unsplit', 'true')]['count'] for r in rs for V in VARS])
+    lims['year'] = _pad(_span([_decimal_year(r[('a07', V, sp, 'true')]['yyyymm'])
                                for r in rs for V in VARS for sp in SPLIT_MODES]), frac=0.01)
     return lims
 
@@ -1230,55 +1241,55 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
     _dmax = float(np.nanmax(depth)) * 1.05  # bottom of every depth axis
 
     # Only plot variables that have valid data in this obs class (e.g. XBT has no S)
-    active_vars = [V for V in VARS if np.isfinite(res['a01'][V]['mean']).any()]
+    active_vars = [V for V in VARS if np.isfinite(res['a02'][V]['mean']).any()]
     if not active_vars:
         return
     nv = len(VARS)   # one panel per variable in every obs class; missing ones stay empty (_panels)
 
-    # ---- Analysis 1: T and S mean profile ----
+    # ---- Analysis 02: T and S mean profile ----
     fig, axes, cax = _depth_figure(nv, 4)
     for ax, V in _panels(axes, active_vars):
-        m = res['a01'][V]['mean']
-        c = res['a01'][V]['count']
+        m = res['a02'][V]['mean']
+        c = res['a02'][V]['count']
         m_plot = np.where(c >= _MIN_DEPTH_COUNT, m, np.nan)
         ax.plot(m_plot, depth, color=_V_COLOR[V])
         ax.set_xlabel(f'Mean {V} (°C)' if V == 'T' else f'Mean {V} (psu)')
         ax.set_ylabel('Depth (m)') if ax is axes[0] else None
         ax.set_title(f'{V} (n_max={c.max():,.0f})')
-        _apply(ax.set_xlim, lims[('a01', V)])
-    _count_panel(cax, {V: res['a01'][V]['count'] for V in active_vars}, depth, lims[('a01', 'n')])
+        _apply(ax.set_xlim, lims[('a02', V)])
+    _count_panel(cax, {V: res['a02'][V]['count'] for V in active_vars}, depth, lims[('a02', 'n')])
     axes[0].set_ylim(_dmax, 0)
-    fig.suptitle(f'{source}: Analysis 1 — Global mean T & S vs depth (observations only)')
-    _savefig(fig, fig_dir / '01_mean_T_S_depth.png')
+    fig.suptitle(f'{source}: Analysis 02 — Global mean T & S vs depth (observations only)')
+    _savefig(fig, fig_dir / '02_mean_T_S_depth.png')
 
-    # ---- Analysis 2: cost vs depth, unsplit and the two terms of the split (core split) ----
+    # ---- Analysis 03: cost vs depth, unsplit and the two terms of the split (core split) ----
     # Each line is a mean over the geodesic bins' data at each level: unsplit cost, the split's anomaly
     # term (mean over data), and its mean term (mean over bins, one term per bin). CORE_SPLIT picks which
-    # bin means the split uses; the other split is shown in supplemental analysis 12.
+    # bin means the split uses; the other split is shown in analysis 14.
     core = 'split_own' if CORE_SPLIT == 'own' else 'split'
     _part_ls = {'unsplit': '--', 'anomaly': '-', 'mean': ':'}
     def _depth_lines(ax, V, wvs, with_mean):
-        c = res[('a02', V, 'unsplit', 'final')]['count']  # all data at the level (the total misfit's)
-        cs = res[('a02', V, core, 'final')]['count']        # the split data: in a bin set (bin and offset)
+        c = res[('a03', V, 'unsplit', 'final')]['count']  # all data at the level (the total misfit's)
+        cs = res[('a03', V, core, 'final')]['count']        # the split data: in a bin set (bin and offset)
         for wv in wvs:
             # every ECCO line per split datum of the level, so anomaly + mean = ECCO's cost exactly; the total
             # misfit per datum of all the level's data (they differ by the few data without a bin or offset)
-            an_ = np.where(cs >= _MIN_DEPTH_COUNT, res[('a02', V, core, wv)]['mean'], np.nan)
+            an_ = np.where(cs >= _MIN_DEPTH_COUNT, res[('a03', V, core, wv)]['mean'], np.nan)
             if with_mean and CORE_SPLIT == 'own' and (V, wv) in res.get('meanterm', {}):
                 mt = np.where(cs >= _MIN_DEPTH_COUNT, mean_term_per_datum(res['meanterm'][(V, wv)], cs), np.nan)
                 ax.plot(an_ + mt, depth, ls='-', color=_WV_COLOR[wv], label=f'{wv} ECCO cost (mean + anomaly)', lw=2.0)
                 ax.plot(mt, depth, ls=_part_ls['mean'], color=_WV_COLOR[wv], label=f'{wv} {NAME_MEAN}', lw=1.4)
             ax.plot(an_, depth, ls=(0, (6, 2)) if with_mean else '-', color=_WV_COLOR[wv], label=f'{wv} {NAME_ANOM}', lw=1.1)
-            tot = np.where(c >= _MIN_DEPTH_COUNT, res[('a02', V, 'unsplit', wv)]['mean'], np.nan)
+            tot = np.where(c >= _MIN_DEPTH_COUNT, res[('a03', V, 'unsplit', wv)]['mean'], np.nan)
             ax.plot(tot, depth, ls='--', color=_WV_COLOR[wv], alpha=0.6, label=f'{wv} {NAME_TOTAL}', lw=1.0)
 
     how = 'own bin means' if CORE_SPLIT == 'own' else 'bin means pooled over all obs classes'
     for an, wvs, title_sfx, xlab in [
-        ('02', WEIGHT_VERS, 'cost per datum, three weight versions',
+        ('03', WEIGHT_VERS, 'cost per datum, three weight versions',
          'cost per datum, (misfit/σ)²'),
-        ('09', ('true',),   '(ref − obs)²/σ², true weights (02\'s red lines)', None),
+        ('05', ('true',),   'cost per datum in σ units, true weights', '(ref − obs)²/σ² per datum'),
     ]:
-        zoom = an == '02'          # 02: a second row, the same lines with the cost axis limited to 0-2
+        zoom = an == '03'          # 03: a second row, the same lines with the cost axis limited to 0-2
         fig = plt.figure(figsize=(5 * nv + 1.8, 11 if zoom else 6))
         gs = fig.add_gridspec(2 if zoom else 1, nv + 1, width_ratios=[4] * nv + [1.2], wspace=0.12,
                               hspace=0.28)
@@ -1291,49 +1302,50 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
             rows.append((axs[:-1], axs[-1]))
         for r, (axes, cax) in enumerate(rows):
             for ax, V in _panels(axes, active_vars):
-                _depth_lines(ax, V, wvs, an == '02')
+                _depth_lines(ax, V, wvs, an == '03')
                 ax.set_xlabel(f'{V} {xlab or title_sfx}' + (' (zoom: 0–2)' if r == 1 else ''))
                 ax.set_ylabel('Depth (m)') if ax is axes[0] else None
                 ax.set_title(V if r == 0 else f'{V}, cost axis 0–2')
                 if r == 0:
-                    ax.legend(fontsize=7, title='weight version, part' if an == '02' else None, title_fontsize=7)
+                    ax.legend(fontsize=7, title='weight version, part' if an == '03' else None, title_fontsize=7)
                     _apply(ax.set_xlim, lims[(f'a{an}', V)])
                 else:
                     ax.set_xlim(0, 2)
-            _count_panel(cax, {V: res[('a02', V, 'unsplit', 'final')]['count'] for V in active_vars},
-                         depth, lims[('a02', 'n')])
+            _count_panel(cax, {V: res[('a03', V, 'unsplit', 'final')]['count'] for V in active_vars},
+                         depth, lims[('a03', 'n')])
         rows[0][0][0].set_ylim(_dmax, 0)
-        fig.suptitle(f'{source}: Analysis {an} — {title_sfx} vs depth: ECCO\'s terms and the total misfit ({how}){ctl}',
+        parts = "ECCO's terms and the total misfit" if an == '03' else 'ECCO anomaly term and total misfit'
+        fig.suptitle(f'{source}: Analysis {an} — {title_sfx} vs depth: {parts} ({how}){ctl}',
                      fontsize=11)
         _savefig(fig, fig_dir / f'{an}_cost_depth_{source}.png',
                  margins=dict(left=0.09, right=0.97, bottom=0.06, top=0.93) if zoom else True)
 
-    # ---- Analysis 12 (supplemental): the split computed both ways ----
+    # ---- Analysis 14: the split computed both ways ----
     fig, axes, cax = _depth_figure(nv, 5)
     for ax, V in _panels(axes, active_vars):
-        c = res[('a02', V, 'unsplit', 'true')]['count']
+        c = res[('a03', V, 'unsplit', 'true')]['count']
         for sp, lab, col in (('split_own', f'{NAME_ANOM}, own bin means', 'tab:blue'),
                              ('split', f'{NAME_ANOM}, pooled bin means (cost_profiles.F)', 'tab:red'), ('unsplit', NAME_TOTAL, 'k')):
-            m = np.where(c >= _MIN_DEPTH_COUNT, res[('a02', V, sp, 'true')]['mean'], np.nan)
+            m = np.where(c >= _MIN_DEPTH_COUNT, res[('a03', V, sp, 'true')]['mean'], np.nan)
             ax.plot(m, depth, color=col, ls='--' if sp == 'unsplit' else '-', lw=1.2, label=lab)
         ax.set_xlabel(f'{V} mean cost per datum (true)')
         ax.set_ylabel('Depth (m)') if ax is axes[0] else None
         ax.set_title(V)
         ax.legend(fontsize=7)
-        _apply(ax.set_xlim, lims[('a09', V)])
-    _count_panel(cax, {V: res[('a02', V, 'unsplit', 'true')]['count'] for V in active_vars}, depth,
-                 lims[('a02', 'n')])
+        _apply(ax.set_xlim, lims[('a05', V)])
+    _count_panel(cax, {V: res[('a03', V, 'unsplit', 'true')]['count'] for V in active_vars}, depth,
+                 lims[('a03', 'n')])
     axes[0].set_ylim(_dmax, 0)
-    fig.suptitle(f'{source}: Analysis 12 — ECCO anomaly term with own vs pooled bin means{ctl}', fontsize=11)
-    _savefig(fig, fig_dir / f'12_split_bin_means_{source}.png')
+    fig.suptitle(f'{source}: Analysis 14 — ECCO anomaly term with own vs pooled bin means{ctl}', fontsize=11)
+    _savefig(fig, fig_dir / f'14_split_bin_means_{source}.png')
 
-    # ---- Analysis 3: mean cost per datum vs time ----
+    # ---- Analysis 07: mean cost per datum vs time ----
     fig, axes = plt.subplots(nv, 1, figsize=(10, 3.5*nv + 1), sharex=True, squeeze=False)
     axes = axes.flatten()
     for ax, V in _panels(axes, active_vars):
         any_data = False
         for sp, lab in ((core, NAME_ANOM), ('unsplit', NAME_TOTAL)):
-            r = res[('a03', V, sp, 'true')]
+            r = res[('a07', V, sp, 'true')]
             if len(r['yyyymm']) == 0:
                 continue
             any_data = True
@@ -1344,27 +1356,27 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
         ax.set_ylabel(f'{V} mean cost/datum')
         if any_data:
             ax.legend(fontsize=7)
-        _apply(ax.set_ylim, lims[('a03', V)])
+        _apply(ax.set_ylim, lims[('a07', V)])
         _apply(ax.set_xlim, lims['year'])
     axes[-1].set_xlabel('Year')
-    fig.suptitle(f'{source}: Analysis 3 — Mean cost per datum vs time (true weights){ctl}')
-    _savefig(fig, fig_dir / f'03_cost_per_datum_time_{source}.png')
+    fig.suptitle(f'{source}: Analysis 07 — Mean cost per datum vs time (true weights){ctl}')
+    _savefig(fig, fig_dir / f'07_cost_per_datum_time_{source}.png')
 
-    # ---- Analysis 4: total cost vs time ----
+    # ---- Analysis 08: total cost vs time ----
     fig = plt.figure(figsize=(10, 3.5 * nv + 2.2))
     gs = fig.add_gridspec(nv + 1, 1, height_ratios=[1.1] + [3] * nv, hspace=0.12)
     nax = fig.add_subplot(gs[0])
     axes = [fig.add_subplot(gs[i + 1], sharex=nax) for i in range(nv)]
     for V in active_vars:
-        r = res[('a03', V, 'unsplit', 'true')]
+        r = res[('a07', V, 'unsplit', 'true')]
         if len(r['yyyymm']):
             nax.semilogy(_decimal_year(r['yyyymm']), np.where(r['count'] > 0, r['count'], np.nan),
                          color=_V_COLOR[V], label=V, lw=1.0)
     nax.set_ylabel('# data\nper month')
-    _count_ticks(nax.yaxis, lims[('a04', 'n')], 4)
+    _count_ticks(nax.yaxis, lims[('a08', 'n')], 4)
     nax.tick_params(axis='y', labelsize=7)
     nax.grid(True, which='minor', axis='y', alpha=0.2, lw=0.4)
-    _apply(nax.set_ylim, lims[('a04', 'n')])
+    _apply(nax.set_ylim, lims[('a08', 'n')])
     nax.tick_params(labelbottom=False)
     if len(active_vars) > 1:
         nax.legend(fontsize=7)
@@ -1372,7 +1384,7 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
         if ax is not axes[-1]:
             ax.tick_params(labelbottom=False)
         for wv in WEIGHT_VERS:
-            r = res[('a04', V, 'unsplit', wv)]
+            r = res[('a08', V, 'unsplit', wv)]
             if len(r['yyyymm']) == 0:
                 continue
             x = _decimal_year(r['yyyymm'])
@@ -1380,24 +1392,24 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
                         color=_WV_COLOR[wv], label=wv, lw=1.1)
         ax.set_ylabel(f'{V} total cost\n(sum over the month)')
         ax.legend(fontsize=7)
-        _apply(ax.set_ylim, lims[('a04', V)])
+        _apply(ax.set_ylim, lims[('a08', V)])
         _apply(ax.set_xlim, lims['year'])
     axes[-1].set_xlabel('Year')
-    fig.suptitle(f'{source}: Analysis 4 — Total cost per month (sum over all data), total misfit (not in ECCO){ctl}')
-    _savefig(fig, fig_dir / f'04_total_cost_time_{source}.png')
+    fig.suptitle(f'{source}: Analysis 08 — Total cost per month (sum over all data), total misfit (not in ECCO){ctl}')
+    _savefig(fig, fig_dir / f'08_total_cost_time_{source}.png')
 
-    # ---- Analysis 5/6: spatial map ----
+    # ---- Analyses 09/10: spatial map ----
     try:
         _make_spatial_map(res, source, fig_dir, active_vars, lims, ctl)
     except Exception as exc:
         print(f'  [warn] spatial map failed: {exc}')
 
-    # ---- Analysis 7: zonal mean cost per datum vs depth: unsplit, anomaly and mean term ----
+    # ---- Analysis 11: zonal mean cost per datum vs depth: unsplit, anomaly and mean term ----
     lat_centers = (LAT_EDGES[:-1] + LAT_EDGES[1:]) / 2
     for V in VARS:
         for part, psfx in _PARTS:
-            path = fig_dir / f'07_zonal_{V}_{source}{psfx}.png'
-            tt = f'{source}: Analysis 7 — Zonal mean {V} {_PART_TITLE[part]} (true){ctl}'
+            path = fig_dir / f'11_zonal_{V}_{source}{psfx}.png'
+            tt = f'{source}: Analysis 11 — Zonal mean {V} {_PART_TITLE[part]} (true){ctl}'
             if V not in active_vars:
                 _no_data_figure(path, (11, 6), V, tt)
                 continue
@@ -1409,8 +1421,8 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
             gs = fig.add_gridspec(1, 2, width_ratios=[5, 1], wspace=0.08)
             ax = fig.add_subplot(gs[0])
             cax = fig.add_subplot(gs[1], sharey=ax)
-            _count_panel(cax, {V: res[('a02', V, 'unsplit', 'true')]['count']}, depth, lims[('a02', 'n')])
-            vmax = lims[('a07', V)]
+            _count_panel(cax, {V: res[('a03', V, 'unsplit', 'true')]['count']}, depth, lims[('a03', 'n')])
+            vmax = lims[('a11', V)]
             im = ax.contourf(lat_centers, depth, r.T, levels=np.linspace(0, vmax, 21),
                              cmap='YlOrRd', extend='max')
             ax.set_ylim(_dmax, 0)
@@ -1421,14 +1433,14 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
             fig.suptitle(tt)
             _savefig(fig, path)
 
-    # ---- Analysis 8: histogram ----
+    # ---- Analysis 12: histogram ----
     fig, axes = plt.subplots(1, nv, figsize=(5*nv + 1, 5), squeeze=False)
     axes = axes.flatten()
     bin_centers = (HIST_EDGES[:-1] + HIST_EDGES[1:]) / 2
     for ax, V in _panels(axes, active_vars):
-        ntot = int(np.sum(res[('a02', V, 'unsplit', 'true')]['count']))   # all data with a cost (any level)
+        ntot = int(np.sum(res[('a03', V, 'unsplit', 'true')]['count']))   # all data with a cost (any level)
         for wv in WEIGHT_VERS:
-            h = res[('a08', V, 'unsplit', wv)]
+            h = res[('a12', V, 'unsplit', wv)]
             if h.sum() > 0:
                 out = ntot - int(h.sum())     # cost 0, or outside 10^-4 .. 10^5 (not in the histogram)
                 ax.plot(bin_centers, h / h.sum(), color=_WV_COLOR[wv], lw=1.2,
@@ -1439,11 +1451,11 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
         ax.set_title(V)
         ax.legend(fontsize=7)
         ax.set_xlim(HIST_EDGES[0], HIST_EDGES[-1])
-        _apply(ax.set_ylim, lims[('a08', V)])
-    fig.suptitle(f'{source}: Analysis 8 — Histogram of cost per datum{ctl}')
-    _savefig(fig, fig_dir / f'08_histogram_{source}.png')
+        _apply(ax.set_ylim, lims[('a12', V)])
+    fig.suptitle(f'{source}: Analysis 12 — Histogram of cost per datum{ctl}')
+    _savefig(fig, fig_dir / f'12_histogram_{source}.png')
 
-    # ---- Analysis 10: depth-range summary ----
+    # ---- Analysis 06: depth-range summary ----
     fig, axes = plt.subplots(1, nv, figsize=(5*nv + 1, 5), squeeze=False)
     axes = axes.flatten()
     x = np.arange(N_DEPTH_RANGES)
@@ -1451,22 +1463,22 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
     width = 0.8 / len(bars)
     for ax, V in _panels(axes, active_vars):
         for i, (sp, lab) in enumerate(bars):
-            vals = res[('a10', V, sp, 'true')]
+            vals = res[('a06', V, sp, 'true')]
             ax.bar(x + i * width, vals, width, label=lab, alpha=0.8)
         ax.set_xticks(x + width * (len(bars) - 1) / 2)
         ax.set_xticklabels(DEPTH_RANGE_LABELS, rotation=30, ha='right', fontsize=8)
         ax.set_ylabel(f'{V} mean cost per datum (ΔV/σ)²')
         ax.set_title(V)
         ax.legend(fontsize=7)
-        _apply(ax.set_ylim, lims[('a10', V)])
-    fig.suptitle(f'{source}: Analysis 10 — Mean cost per datum by depth range{ctl}')
-    _savefig(fig, fig_dir / f'10_depth_ranges_{source}.png')
+        _apply(ax.set_ylim, lims[('a06', V)])
+    fig.suptitle(f'{source}: Analysis 06 — Mean cost per datum by depth range{ctl}')
+    _savefig(fig, fig_dir / f'06_depth_ranges_{source}.png')
 
-    # ---- Analysis 11 (extra): cost per datum vs depth, inside vs after the climatology's years ----
-    has_after = any(res[('a11', V, 'unsplit', 'true', 'after_clim_years')]['count'].sum() for V in active_vars)
+    # ---- Analysis 13: cost per datum vs depth, inside vs after the climatology's years ----
+    has_after = any(res[('a13', V, 'unsplit', 'true', 'after_clim_years')]['count'].sum() for V in active_vars)
     if has_after:
-        last = max(int(np.max(res[('a03', V, 'unsplit', 'true')]['yyyymm'])) // 100
-                   for V in active_vars if len(res[('a03', V, 'unsplit', 'true')]['yyyymm']))
+        last = max(int(np.max(res[('a07', V, 'unsplit', 'true')]['yyyymm'])) // 100
+                   for V in active_vars if len(res[('a07', V, 'unsplit', 'true')]['yyyymm']))
         after = f'{CLIM_YEARS[1] + 1}' + (f'–{last}' if last > CLIM_YEARS[1] + 1 else '')
         pe_style = {'in_clim_years': ('tab:blue', f'{CLIM_YEARS[0]}–{CLIM_YEARS[1]} (in climatology)'),
                     'after_clim_years': ('tab:red', f'{after} (after climatology)')}
@@ -1474,7 +1486,7 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
         for ax, V in _panels(axes, active_vars):
             for pe, (col, lab) in pe_style.items():
                 for sp, sl in ((core, 'ECCO anomaly term'), ('unsplit', 'total misfit')):
-                    r = res[('a11', V, sp, 'true', pe)]
+                    r = res[('a13', V, sp, 'true', pe)]
                     m = np.where(r['count'] > 0, r['mean'], np.nan)
                     ax.plot(m, depth, color=col, ls='--' if sp == 'unsplit' else '-', lw=1.2,
                             label=f'{lab}, {sl}: {r["mean_0_2000"]:.2f}')
@@ -1482,12 +1494,12 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
             ax.set_ylabel('Depth (m)') if ax is axes[0] else None
             ax.set_title(V)
             ax.legend(fontsize=7, title='period, cost part: 0–2000 m mean', title_fontsize=7)
-            _apply(ax.set_xlim, lims[('a11', V)])
+            _apply(ax.set_xlim, lims[('a13', V)])
         for pe, (col, lab) in pe_style.items():
-            c = res[('a11', active_vars[0], 'unsplit', 'true', pe)]['count']
+            c = res[('a13', active_vars[0], 'unsplit', 'true', pe)]['count']
             cax.semilogx(np.where(c > 0, c, np.nan), depth, color=col, lw=1.1, label=lab.split(' (')[0])
-        _apply(cax.set_xlim, lims[('a11', 'n')])
-        _count_ticks(cax.xaxis, lims[('a11', 'n')], 4)
+        _apply(cax.set_xlim, lims[('a13', 'n')])
+        _count_ticks(cax.xaxis, lims[('a13', 'n')], 4)
         cax.tick_params(axis='x', labelsize=7, labelrotation=90)
         cax.grid(True, which='minor', axis='x', alpha=0.2, lw=0.4)
         cax.set_xlabel('# data')
@@ -1495,22 +1507,89 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
         cax.tick_params(labelleft=False)
         cax.legend(fontsize=7)
         axes[0].set_ylim(_dmax, 0)
-        fig.suptitle(f'{source}: Analysis 11 — cost per datum vs depth, data inside vs after the '
+        fig.suptitle(f'{source}: Analysis 13 — cost per datum vs depth, data inside vs after the '
                      f'climatology\'s years ({CLIM_YEARS[0]}–{CLIM_YEARS[1]})\n{ctl.lstrip(" —")}', fontsize=11)
-        _savefig(fig, fig_dir / f'11_clim_years_{source}.png')
+        _savefig(fig, fig_dir / f'13_clim_years_{source}.png')
 
-    # ---- Analysis 13 (supplemental): number of observations per month and depth band ----
+    # ---- Analysis 01: number of observations per month and depth band ----
     if res.get('tdc'):
         _count_grid_figure(res, source, fig_dir, active_vars, ctl)
 
+    # ---- Analysis 04: the ECCO mean term per bin set, and the offsets themselves ----
+    if CORE_SPLIT == 'own' and res.get('meanterm') and res.get('bias'):
+        _mean_term_per_bin_figure(res, source, fig_dir, active_vars, ctl, _dmax)
 
-# Analysis 13: depth bands for the count grid (upper edges, m): about 20 rows, finer near the surface
+
+def _mean_term_per_bin_figure(res, source, fig_dir, active_vars, ctl, dmax):
+    """Analysis 04: per depth level k, over the bin sets B of the level (bins with data at k, own bin means):
+    left, the typical bin set's ECCO mean term M_k = (1/|B_k|) sum_B J^m_B, per weight version (analysis 03's
+    mean-term line is the same sum divided by the level's data instead, M_k / nbar_k); right, the offsets
+    b_B = mean(ref - V) over the bin set's data (V observed, ref the reference; the misfit's sign everywhere on the
+    site), in degC or psu: their mean
+    (signed) and the mean of |b_B| over the bin sets; side panel, the number of bin sets |B_k|."""
+    depth = res['depth']
+    nv = len(VARS)
+    fig = plt.figure(figsize=(5 * nv * 2 + 1.8, 6.5))
+    gs = fig.add_gridspec(1, 2 * nv + 1, width_ratios=[4] * (2 * nv) + [1.2], wspace=0.14)
+    ax0 = fig.add_subplot(gs[0, 0])
+    axs = [ax0] + [fig.add_subplot(gs[0, i], sharey=ax0) for i in range(1, 2 * nv + 1)]
+    for a_ in axs[1:]:
+        a_.tick_params(labelleft=False)
+    cax = axs[-1]
+    nb = {}
+    for i, V in enumerate(VARS):
+        am, ab = axs[2 * i], axs[2 * i + 1]
+        if V not in active_vars or V not in res['bias']:
+            for a_ in (am, ab):
+                a_.text(0.5, 0.5, _no_data_text(V), transform=a_.transAxes, ha='center', va='center', color='#888')
+            continue
+        for wv in WEIGHT_VERS:
+            mt = res['meanterm'].get((V, wv))
+            if mt is None:
+                continue
+            n_ = np.asarray(mt['nbins'], float)
+            am.plot(np.where(n_ >= _MIN_BIN_SETS, mt['per_depth'], np.nan), depth, color=_WV_COLOR[wv], lw=1.3,
+                    label=f'{wv}: M_k, mean over bin sets')
+            nb[V] = n_
+        b = -res['bias'][V][1:]                                 # ref - obs (saved as obs - ref); (bins, levels), NaN: no data
+        has = np.isfinite(b)
+        nbins = has.sum(axis=0)
+        with np.errstate(invalid='ignore'):
+            bmean = np.where(nbins >= _MIN_BIN_SETS, np.nansum(np.where(has, b, 0), axis=0) / nbins, np.nan)
+            babs = np.where(nbins >= _MIN_BIN_SETS, np.nansum(np.where(has, np.abs(b), 0), axis=0) / nbins, np.nan)
+        unit = '°C' if V == 'T' else 'psu'
+        ab.axvline(0, color='#999', lw=0.8)
+        ab.plot(babs, depth, color='k', lw=1.3, label='mean |b_B| over bin sets')
+        ab.plot(bmean, depth, color='k', lw=1.0, ls='--', label='mean b_B over bin sets (signed)')
+        am.set_xlabel(f'{V}: ECCO mean term per bin set, M_k')
+        ab.set_xlabel(f'{V}: offset b_B = mean(ref − obs), {unit}')
+        am.set_title(f'{V}: mean term per bin set')
+        ab.set_title(f'{V}: the offsets')
+        am.legend(fontsize=7)
+        ab.legend(fontsize=7)
+        am.set_xlim(left=0)
+    ax0.set_ylabel('Depth (m)')
+    for V, n_ in nb.items():
+        cax.semilogx(np.where(n_ > 0, n_, np.nan), depth, color=_V_COLOR[V], label=V, lw=1.1)
+    _count_ticks(cax.xaxis, None, 4)
+    cax.tick_params(axis='x', labelsize=7, labelrotation=90)
+    cax.set_xlabel('# bin sets')
+    cax.set_title('|B_k|')
+    if len(nb) > 1:
+        cax.legend(fontsize=7)
+    ax0.set_ylim(dmax, 0)
+    fig.suptitle(f'{source}: Analysis 04 — the ECCO mean term per bin set, and the offsets, vs depth (own bin means){ctl}',
+                 fontsize=11)
+    _savefig(fig, fig_dir / f'04_mean_term_per_bin_{source}.png')
+
+
+# Analysis 01: depth bands for the count grid (upper edges, m): about 20 rows, finer near the surface
 COUNT_GRID_BANDS = (10, 20, 50, 75, 100, 150, 200, 300, 400, 500, 700, 1000, 1250, 1500, 1750, 2000, 2500, 3000,
                     4000, 5000, 6500)
 
 
 def _count_grid_figure(res, source, fig_dir, active_vars, ctl):
-    """Analysis 13: a grid with time across (months) and depth bands down; each cell's color is the number of
+    """Analysis 01: a grid with time across (months) and depth bands down; each cell's color is the number of
     observations (values with weight > 0) of the class in that month and band, on a log scale; empty cells white.
     The same for every cost type (observations only)."""
     from matplotlib.colors import LogNorm
@@ -1559,9 +1638,9 @@ def _count_grid_figure(res, source, fig_dir, active_vars, ctl):
         cb.set_label('observations per month and band (log)', fontsize=9)
     else:
         cax.set_visible(False)
-    fig.suptitle(f'{source}: Analysis 13 — number of observations per month and depth band '
+    fig.suptitle(f'{source}: Analysis 01 — number of observations per month and depth band '
                  f'(values with weight > 0){ctl}')
-    _savefig(fig, fig_dir / f'13_obs_counts_time_depth_{source}.png',
+    _savefig(fig, fig_dir / f'01_obs_counts_time_depth_{source}.png',
              margins=dict(left=0.08, right=0.94, bottom=0.1, top=0.88))
 
 
@@ -1643,8 +1722,8 @@ def _bin_part(res, V, part, core, j=None):
         sp = 'unsplit' if part == 'unsplit' else core
         if j is None:
             return _binned(res, V, 'true', 'per_datum') if sp == 'unsplit' else \
-                np.where(res[('a05', V, sp, 'true')]['count'] > 0, res[('a05', V, sp, 'true')]['per_datum'], np.nan)
-        rb = res[('a05b', V, sp, 'true')]
+                np.where(res[('a09', V, sp, 'true')]['count'] > 0, res[('a09', V, sp, 'true')]['per_datum'], np.nan)
+        rb = res[('a09b', V, sp, 'true')]
         return np.where(rb['count'][j] > 0, rb['per_datum'][j], np.nan)
     if CORE_SPLIT != 'own' or (V, 'true') not in res.get('meanterm', {}):
         return None
@@ -1716,7 +1795,7 @@ def _map_row(fig, rects, rasters, per_bin_full, norm, cmap, views):
 
 
 def _make_spatial_map(res, source, fig_dir, active_vars, lims, ctl=''):
-    """Analyses 5 and 6: per-bin maps (global Equal Earth plus north and south polar stereographic), for
+    """Analyses 09 and 10: per-bin maps (global Equal Earth plus north and south polar stereographic), for
     the whole profile and for each depth band in MAP_DEPTH_BANDS. Per-datum maps (6) add a row with the
     number of profiles per bin."""
     try:
@@ -1734,26 +1813,26 @@ def _make_spatial_map(res, source, fig_dir, active_vars, lims, ctl=''):
     ncmap = plt.get_cmap('viridis')
 
     core = 'split_own' if CORE_SPLIT == 'own' else 'split'
-    jobs = [('05', 'a05', 'total', 'final', 'total cost (sum over depth levels and profiles)', '', 'unsplit'),
-            ('05', 'a05tw', 'total', 'final',
+    jobs = [('09', 'a09', 'total', 'final', 'total cost (sum over depth levels and profiles)', '', 'unsplit'),
+            ('09', 'a09tw', 'total', 'final',
              'total cost, thickness weighted (sum over profiles of each profile\'s thickness-weighted mean)',
              '_thickness_weighted', 'unsplit')]
-    jobs += [('06', None, None, 'true', _PART_TITLE[part], psfx, part) for part, psfx in _PARTS]
+    jobs += [('10', None, None, 'true', _PART_TITLE[part], psfx, part) for part, psfx in _PARTS]
     for V in VARS:
         for an, key, field, wv, title, sfx, part in jobs:
             for j, blab, zs in bands:
-                if j is not None and (key == 'a05tw' or part != 'unsplit'):
+                if j is not None and (key == 'a09tw' or part != 'unsplit'):
                     # whole profile only for the thickness-weighted map and for the split parts: the
                     # report's map explorer shows the split parts for any depth selection
                     continue
                 path = fig_dir / f'{an}_spatial_{V}_{source}{sfx}{zs}.png'
                 tt = f'{source}: Analysis {an} — {V} {title} per geodesic bin, {blab}{ctl}'
-                two_rows = an == '06'
+                two_rows = an == '10'
                 size = (18, 8.9) if two_rows else (18, 5.0)
                 if V not in active_vars:
                     _no_data_figure(path, size, V, tt)
                     continue
-                if an == '06':
+                if an == '10':
                     vals = _bin_part(res, V, part, core, j)
                     if vals is None:
                         _no_data_figure(path, size, V, tt + ' — not available')
@@ -1761,16 +1840,16 @@ def _make_spatial_map(res, source, fig_dir, active_vars, lims, ctl=''):
                 elif j is None:
                     vals = _binned(res, V, wv, field, key)
                 else:
-                    rb = res[('a05b', V, 'unsplit', wv)]
+                    rb = res[('a09b', V, 'unsplit', wv)]
                     vals = np.where(rb['count'][j] > 0, rb[field][j], np.nan)
                 if j is None:
-                    nprof = res[('a05tw', V, 'unsplit', 'true')]['count'] if ('a05tw', V, 'unsplit', 'true') in res \
-                        else res[('a05', V, 'unsplit', 'true')]['count']
+                    nprof = res[('a09tw', V, 'unsplit', 'true')]['count'] if ('a09tw', V, 'unsplit', 'true') in res \
+                        else res[('a09', V, 'unsplit', 'true')]['count']
                 else:
-                    nprof = res[('a05b', V, 'unsplit', 'true')]['nprof'][j]
-                lkey = ('a06' if an == '06' else key, V) + (() if j is None else (j,))
-                if an == '06' and part == 'mean':
-                    lkey = ('a06mean', V) + (() if j is None else (j,))
+                    nprof = res[('a09b', V, 'unsplit', 'true')]['nprof'][j]
+                lkey = ('a10' if an == '10' else key, V) + (() if j is None else (j,))
+                if an == '10' and part == 'mean':
+                    lkey = ('a10mean', V) + (() if j is None else (j,))
                 vmax = lims.get(lkey) or lims.get(lkey[:2]) or _p98([vals])
                 norm = mcolors.Normalize(0, vmax)
                 fig = plt.figure(figsize=size)
@@ -1783,7 +1862,7 @@ def _make_spatial_map(res, source, fig_dir, active_vars, lims, ctl=''):
                              orientation='horizontal', label=f'{V} {title} ({wv})')
                 if two_rows:
                     n = np.where(nprof > 0, nprof, np.nan).astype(float)
-                    nlim = lims.get(('a06', 'nprof'), None)
+                    nlim = lims.get(('a10', 'nprof'), None)
                     nnorm = mcolors.LogNorm(*(nlim or (1, max(np.nanmax(n), 10))))
                     rects2 = _map_rects(0.125, 0.32, size)
                     _map_row(fig, rects2, rasters, np.concatenate([[np.nan], n]), nnorm, ncmap, views)
@@ -1803,10 +1882,10 @@ def _make_compare_figures(ra, rb, na, nb, source, fig_dir):
     """Figures comparing two models' costs for one obs class, into ``fig_dir`` (named as the analyses they
     compare, so the report shows them under the same tabs). Line plots get both models' lines on one plot (A
     blue, B orange); maps and zonal sections show B - A of the cost per datum (red: B fits worse, blue:
-    better), on a scale centered on 0. Analyses where a comparison doesn't fit (01, 08, 12, 13) are left out."""
+    better), on a scale centered on 0. Analyses where a comparison doesn't fit (01, 02, 04, 08, 09, 12, 13, 14) are left out."""
     depth = ra['depth']
     dmax = float(np.nanmax(depth)) * 1.05
-    active = [V for V in VARS if np.isfinite(ra['a01'][V]['mean']).any()]
+    active = [V for V in VARS if np.isfinite(ra['a02'][V]['mean']).any()]
     if not active:
         return
     nv = len(VARS)
@@ -1815,24 +1894,24 @@ def _make_compare_figures(ra, rb, na, nb, source, fig_dir):
     names = ((ra, na, _CMP_COLOR[0]), (rb, nb, _CMP_COLOR[1]))
 
     # 02 / 09: cost per datum against depth, true weights (02: also the mean term), both models
-    for an, with_mean in (('02', True), ('09', False)):
+    for an, with_mean in (('03', True), ('05', False)):
         fig, axes, cax = _depth_figure(nv, 5, 6.5)
         for ax, V in _panels(axes, active):
             for r, name, col in names:
-                c = r[('a02', V, 'unsplit', 'true')]['count']
-                cs = r[('a02', V, core, 'true')]['count']                    # the split data (bin and offset)
-                an_ = np.where(cs >= _MIN_DEPTH_COUNT, r[('a02', V, core, 'true')]['mean'], np.nan)
-                if with_mean and (V, 'true') in r.get('meanterm', {}):     # per split datum of the level, as analysis 02
+                c = r[('a03', V, 'unsplit', 'true')]['count']
+                cs = r[('a03', V, core, 'true')]['count']                    # the split data (bin and offset)
+                an_ = np.where(cs >= _MIN_DEPTH_COUNT, r[('a03', V, core, 'true')]['mean'], np.nan)
+                if with_mean and (V, 'true') in r.get('meanterm', {}):     # per split datum of the level, as analysis 03
                     mt = np.where(cs >= _MIN_DEPTH_COUNT, mean_term_per_datum(r['meanterm'][(V, 'true')], cs), np.nan)
                     ax.plot(an_ + mt, depth, ls='-', color=col, lw=2.0, label=f'{name} ECCO cost (mean + anomaly)')
                     ax.plot(mt, depth, ls=':', color=col, lw=1.4, label=f'{name} {NAME_MEAN}')
                 ax.plot(an_, depth, ls=(0, (6, 2)) if with_mean else '-', color=col, lw=1.1, label=f'{name} {NAME_ANOM}')
-                tot = np.where(c >= _MIN_DEPTH_COUNT, r[('a02', V, 'unsplit', 'true')]['mean'], np.nan)
+                tot = np.where(c >= _MIN_DEPTH_COUNT, r[('a03', V, 'unsplit', 'true')]['mean'], np.nan)
                 ax.plot(tot, depth, ls='--', color=col, alpha=0.6, lw=1.0, label=f'{name} {NAME_TOTAL}')
             ax.set_xlabel(f'{V} cost per datum, (misfit/σ)², true weights')
             ax.set_ylabel('Depth (m)') if ax is axes[0] else None
             ax.set_title(V); ax.legend(fontsize=7); ax.set_xlim(left=0)
-        _count_panel(cax, {V: ra[('a02', V, 'unsplit', 'true')]['count'] for V in active}, depth, None)
+        _count_panel(cax, {V: ra[('a03', V, 'unsplit', 'true')]['count'] for V in active}, depth, None)
         axes[0].set_ylim(dmax, 0)
         fig.suptitle(f'{source}: Analysis {an} compared — cost per datum vs depth{tag}', fontsize=11)
         _savefig(fig, fig_dir / f'{an}_cost_depth_{source}.png')
@@ -1843,31 +1922,31 @@ def _make_compare_figures(ra, rb, na, nb, source, fig_dir):
     for ax, V in _panels(axes, active):
         for r, name, col in names:
             for sp, ls, lab in ((core, '-', NAME_ANOM), ('unsplit', '--', NAME_TOTAL)):
-                t = r[('a03', V, sp, 'true')]
+                t = r[('a07', V, sp, 'true')]
                 if len(t['yyyymm']):
                     ax.plot(_decimal_year(t['yyyymm']), t['mean_per_datum'], ls=ls, color=col, lw=1.0, label=f'{name} {lab}')
         ax.set_ylabel(f'{V} cost per datum'); ax.legend(fontsize=7, ncol=2); ax.set_ylim(bottom=0)
     axes[-1].set_xlabel('Year')
-    fig.suptitle(f'{source}: Analysis 3 compared — cost per datum vs time (true weights){tag}')
-    _savefig(fig, fig_dir / f'03_cost_per_datum_time_{source}.png')
+    fig.suptitle(f'{source}: Analysis 07 compared — cost per datum vs time (true weights){tag}')
+    _savefig(fig, fig_dir / f'07_cost_per_datum_time_{source}.png')
 
     # 10: by depth range, both models side by side (the total misfit)
     fig, axes = plt.subplots(1, nv, figsize=(5 * nv + 1, 5), squeeze=False)
     axes = axes.flatten(); x = np.arange(N_DEPTH_RANGES)
     for ax, V in _panels(axes, active):
         for i, (r, name, col) in enumerate(names):
-            ax.bar(x + (i - 0.5) * 0.38, r[('a10', V, 'unsplit', 'true')], 0.38, color=col, label=f'{name} {NAME_TOTAL}', alpha=0.85)
+            ax.bar(x + (i - 0.5) * 0.38, r[('a06', V, 'unsplit', 'true')], 0.38, color=col, label=f'{name} {NAME_TOTAL}', alpha=0.85)
         ax.set_xticks(x); ax.set_xticklabels(DEPTH_RANGE_LABELS, rotation=30, ha='right', fontsize=8)
         ax.set_ylabel(f'{V} cost per datum (true weights)'); ax.set_title(V); ax.legend(fontsize=7)
-    fig.suptitle(f'{source}: Analysis 10 compared — cost per datum by depth range{tag}')
-    _savefig(fig, fig_dir / f'10_depth_ranges_{source}.png')
+    fig.suptitle(f'{source}: Analysis 06 compared — cost per datum by depth range{tag}')
+    _savefig(fig, fig_dir / f'06_depth_ranges_{source}.png')
 
     # 07: zonal mean, B - A
     lat_centers = (LAT_EDGES[:-1] + LAT_EDGES[1:]) / 2
     for V in VARS:
         for part, psfx in _PARTS:
-            path = fig_dir / f'07_zonal_{V}_{source}{psfx}.png'
-            tt = f'{source}: Analysis 7 compared — zonal mean {V} {_PART_TITLE[part]}: {nb} − {na}'
+            path = fig_dir / f'11_zonal_{V}_{source}{psfx}.png'
+            tt = f'{source}: Analysis 11 compared — zonal mean {V} {_PART_TITLE[part]}: {nb} − {na}'
             za, zb = (_zonal(ra, V, part, core) if V in active else None), (_zonal(rb, V, part, core) if V in active else None)
             if za is None or zb is None:
                 _no_data_figure(path, (11, 6), V, tt + ' — not available'); continue
@@ -1896,8 +1975,8 @@ def _make_compare_figures(ra, rb, na, nb, source, fig_dir):
             for j, blab, zs in bands:
                 if j is not None and part != 'unsplit':
                     continue
-                path = fig_dir / f'06_spatial_{V}_{source}{psfx}{zs}.png'
-                tt = f'{source}: Analysis 6 compared — {V} {_PART_TITLE[part]} per geodesic bin, {blab}: {nb} − {na}'
+                path = fig_dir / f'10_spatial_{V}_{source}{psfx}{zs}.png'
+                tt = f'{source}: Analysis 10 compared — {V} {_PART_TITLE[part]} per geodesic bin, {blab}: {nb} − {na}'
                 size = (18, 5.0)
                 va = _bin_part(ra, V, part, core, j) if V in active else None
                 vb = _bin_part(rb, V, part, core, j) if V in active else None
@@ -2119,8 +2198,8 @@ def load_results(path):
         depth = g('depth_m').astype(np.float32)
         months = g('yyyymm').astype(np.int32)
         res = {'depth': depth,
-               'a01': {V: {'mean': g(f'a01_{V}_mean_depth').astype(float),
-                           'count': g(f'a01_{V}_count_depth')} for V in VARS}}
+               'a02': {V: {'mean': g(f'a02_{V}_mean_depth').astype(float),
+                           'count': g(f'a02_{V}_count_depth')} for V in VARS}}
         top = depth <= DEPTH_RANGE_BOUNDS[-1]
         res['tdc'] = {V: {'yyyymm': g(f'tdc_{V}_yyyymm').astype(np.int32), 'count': g(f'tdc_{V}_count')}
                       for V in VARS if f'tdc_{V}_count' in nc.variables}
@@ -2131,6 +2210,11 @@ def load_results(path):
                     res['binlev'][(V, part)] = _binlev_from_cells(
                         g(f'viewer__{V}__{part}__cell'), g(f'viewer__{V}__{part}__sum'), g(f'viewer__{V}__{part}__n'),
                         len(depth))
+        # the own-class offsets, saved as mean(V - ref) per (bin, level), and their data counts (analysis 04)
+        res['bias'] = {V: np.vstack([np.full((1, len(depth)), np.nan), g(f'bias_own_{V}').astype(float)])
+                       for V in VARS if f'bias_own_{V}' in nc.variables}
+        for V in res['bias']:
+            res[f'bias_count_{V}'] = np.vstack([np.zeros((1, len(depth)), np.int64), g(f'bias_own_count_{V}')])
         res['meanterm'] = {}
         for V in VARS:
             for wv in WEIGHT_VERS:
@@ -2144,41 +2228,41 @@ def load_results(path):
                 for wv in WEIGHT_VERS:
                     k = (V, sp, wv)
                     pfx = f'a__{V}__{sp}__{wv}'
-                    res[('a02', *k)] = {'mean': g(f'a02__{pfx}__mean_depth').astype(float),
-                                        'count': g(f'a02__{pfx}__count_depth')}
-                    m3 = g(f'a03__{pfx}__mean_per_datum_time').astype(float)
-                    t4 = g(f'a04__{pfx}__total_cost_time').astype(float)
-                    if f'a03__{pfx}__count_time' in nc.variables:
-                        c3 = g(f'a03__{pfx}__count_time')
+                    res[('a03', *k)] = {'mean': g(f'a03__{pfx}__mean_depth').astype(float),
+                                        'count': g(f'a03__{pfx}__count_depth')}
+                    m3 = g(f'a07__{pfx}__mean_per_datum_time').astype(float)
+                    t4 = g(f'a08__{pfx}__total_cost_time').astype(float)
+                    if f'a07__{pfx}__count_time' in nc.variables:
+                        c3 = g(f'a07__{pfx}__count_time')
                     else:   # files written before the counts were saved: total / mean
                         with np.errstate(invalid='ignore', divide='ignore'):
                             c3 = np.where(m3 > 0, np.rint(t4 / m3), 0).astype(np.int64)
                     have = np.isfinite(m3)
-                    res[('a03', *k)] = {'yyyymm': months[have], 'mean_per_datum': m3[have], 'count': c3[have]}
-                    res[('a04', *k)] = {'yyyymm': months[have], 'total': t4[have], 'count': c3[have]}
-                    res[('a05', *k)] = {'total': g(f'a05__{pfx}__integrated_by_bin').astype(float),
-                                        'per_datum': g(f'a06__{pfx}__per_datum_by_bin').astype(float),
-                                        'count': g(f'a05__{pfx}__count_bin')}
-                    if f'a05b__{pfx}__total_band_bin' in nc.variables:
-                        tb = g(f'a05b__{pfx}__total_band_bin').astype(float)
-                        cb = g(f'a05b__{pfx}__count_band_bin')
+                    res[('a07', *k)] = {'yyyymm': months[have], 'mean_per_datum': m3[have], 'count': c3[have]}
+                    res[('a08', *k)] = {'yyyymm': months[have], 'total': t4[have], 'count': c3[have]}
+                    res[('a09', *k)] = {'total': g(f'a09__{pfx}__integrated_by_bin').astype(float),
+                                        'per_datum': g(f'a10__{pfx}__per_datum_by_bin').astype(float),
+                                        'count': g(f'a09__{pfx}__count_bin')}
+                    if f'a09b__{pfx}__total_band_bin' in nc.variables:
+                        tb = g(f'a09b__{pfx}__total_band_bin').astype(float)
+                        cb = g(f'a09b__{pfx}__count_band_bin')
                         with np.errstate(invalid='ignore', divide='ignore'):
-                            res[('a05b', *k)] = {'total': tb, 'per_datum': np.where(cb > 0, tb / cb, np.nan),
-                                                 'count': cb, 'nprof': g(f'a05b__{pfx}__nprof_band_bin')}
-                    if f'a05tw__{pfx}__thickness_weighted_by_bin' in nc.variables:
-                        res[('a05tw', *k)] = {'total': g(f'a05tw__{pfx}__thickness_weighted_by_bin').astype(float),
-                                              'count': g(f'a05tw__{pfx}__profiles_bin')}
-                    res[('a07', *k)] = {'mean': g(f'a07__{pfx}__zonal_mean_depth').astype(float)}
-                    res[('a08', *k)] = g(f'a08__{pfx}__histogram').astype(float)
-                    res[('a10', *k)] = g(f'a10__{pfx}__by_depth_range').astype(float)
+                            res[('a09b', *k)] = {'total': tb, 'per_datum': np.where(cb > 0, tb / cb, np.nan),
+                                                 'count': cb, 'nprof': g(f'a09b__{pfx}__nprof_band_bin')}
+                    if f'a09tw__{pfx}__thickness_weighted_by_bin' in nc.variables:
+                        res[('a09tw', *k)] = {'total': g(f'a09tw__{pfx}__thickness_weighted_by_bin').astype(float),
+                                              'count': g(f'a09tw__{pfx}__profiles_bin')}
+                    res[('a11', *k)] = {'mean': g(f'a11__{pfx}__zonal_mean_depth').astype(float)}
+                    res[('a12', *k)] = g(f'a12__{pfx}__histogram').astype(float)
+                    res[('a06', *k)] = g(f'a06__{pfx}__by_depth_range').astype(float)
                     for pe in PERIODS:
-                        name = f'a11__{pfx}__{pe}__mean_depth'
+                        name = f'a13__{pfx}__{pe}__mean_depth'
                         if name not in nc.variables:
                             continue
                         m = g(name).astype(float)
-                        c = g(f'a11__{pfx}__{pe}__count_depth')
+                        c = g(f'a13__{pfx}__{pe}__count_depth')
                         n = c[top].sum()
-                        res[('a11', *k, pe)] = {'mean': m, 'count': c,
+                        res[('a13', *k, pe)] = {'mean': m, 'count': c,
                                                 'mean_0_2000': float(np.nansum(m[top] * c[top]) / n) if n else np.nan}
     return res
 

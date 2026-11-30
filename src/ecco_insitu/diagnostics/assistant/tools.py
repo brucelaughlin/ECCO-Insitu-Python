@@ -101,13 +101,13 @@ def _r(x, n=3):
 
 
 def _cost_depth(A, src, ct, V, part):
-    """Cost per datum at each level (as analysis 02); the mean term is the mean over bins."""
+    """Cost per datum at each level (as analysis 03); the mean term is the mean over bins."""
     if part == 'mean':
         return (A.get(src, ct, f'meanterm__{V}__true__mean_depth').astype(float),
                 A.get(src, ct, f'meanterm__{V}__true__nbins_depth').astype(float))
     p = _pfx(V, part)
-    return (A.get(src, ct, f'a02__{p}__mean_depth').astype(float),
-            A.get(src, ct, f'a02__{p}__count_depth').astype(float))
+    return (A.get(src, ct, f'a03__{p}__mean_depth').astype(float),
+            A.get(src, ct, f'a03__{p}__count_depth').astype(float))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ def list_contents(A):
 
 
 def cost_vs_depth(A, src, cost_type, variable='T', part='unsplit', depth_from=None, depth_to=None):
-    """The cost per datum against depth (analysis 02): the levels, their values, the largest value and where."""
+    """The cost per datum against depth (analysis 03): the levels, their values, the largest value and where."""
     V, part = _var(variable), _part(part)
     z = A.depth
     v, n = _cost_depth(A, src, cost_type, V, part)
@@ -142,20 +142,20 @@ def cost_vs_depth(A, src, cost_type, variable='T', part='unsplit', depth_from=No
            'largest': {'depth_m': _r(z[kmax], 4), 'value': _r(v[kmax])},
            'mean_over_range': _r(np.nansum(v[k] * n[k]) / np.nansum(n[k])) if part != 'mean' else _r(np.nanmean(v[k]))}
     return {'result': res, 'views': [
-        {'page': 'report', 'params': {'src': src, 'ct': cost_type, 'an': '02'},
-         'caption': f'Analysis 02: {src} {cost_type} cost against depth'},
+        {'page': 'report', 'params': {'src': src, 'ct': cost_type, 'an': '03'},
+         'caption': f'Analysis 03: {src} {cost_type} cost against depth'},
         {'page': 'explorer', 'params': {'src': src, 'ct': cost_type, 'V': V, 'part': part, 'depth': f'k{kmax}', 'years': 'all'},
          'caption': f'Cost map explorer: {part} at {z[kmax]:g} m (the largest level)'}]}
 
 
 def cost_vs_time(A, src, cost_type, variable='T', part='unsplit'):
-    """Cost per datum per month (analysis 03): yearly means, the highest and lowest years, the trend."""
+    """Cost per datum per month (analysis 07): yearly means, the highest and lowest years, the trend."""
     V, part = _var(variable), _part(part)
     if part == 'mean':
         raise ToolError('the ECCO mean term has no time dependence (it is defined over the whole record); use the anomaly term (anomaly) or the total misfit (unsplit)')
     p = _pfx(V, part)
-    m = A.get(src, cost_type, f'a03__{p}__mean_per_datum_time').astype(float)
-    c = A.get(src, cost_type, f'a03__{p}__count_time').astype(float)
+    m = A.get(src, cost_type, f'a07__{p}__mean_per_datum_time').astype(float)
+    c = A.get(src, cost_type, f'a07__{p}__count_time').astype(float)
     ym = A.get(src, cost_type, 'yyyymm')
     ok = np.isfinite(m) & (c > 0)
     yr = ym[ok] // 100
@@ -170,8 +170,8 @@ def cost_vs_time(A, src, cost_type, variable='T', part='unsplit'):
            'highest_years': [int(ys[i]) for i in srt[::-1][:3]], 'lowest_years': [int(ys[i]) for i in srt[:3]],
            'trend_per_decade': _r(10 * trend), 'note': 'trend: least squares on the yearly means, weighted by sqrt(data)'}
     return {'result': res, 'views': [
-        {'page': 'report', 'params': {'src': src, 'ct': cost_type, 'an': '03'},
-         'caption': f'Analysis 03: {src} {cost_type} cost per datum against time'}]}
+        {'page': 'report', 'params': {'src': src, 'ct': cost_type, 'an': '07'},
+         'caption': f'Analysis 07: {src} {cost_type} cost per datum against time'}]}
 
 
 def compare_classes(A, cost_type, variable='T', part='unsplit', depth_from=0, depth_to=2000):
@@ -194,8 +194,8 @@ def compare_classes(A, cost_type, variable='T', part='unsplit', depth_from=0, de
     return {'result': {'cost_type': cost_type, 'variable': V, 'part': part, 'depth_range_m': [depth_from, depth_to],
                        'columns': ['obs_class', 'cost_per_datum' if part != 'mean' else 'mean_term', 'data' if part != 'mean' else 'bin_levels'],
                        'classes': rows},
-            'views': [{'page': 'report', 'params': {'src': rows[0][0] if rows else A.sources[0], 'ct': cost_type, 'an': '02'},
-                       'caption': 'Analysis 02 (switch class with the Source tabs)'}]}
+            'views': [{'page': 'report', 'params': {'src': rows[0][0] if rows else A.sources[0], 'ct': cost_type, 'an': '03'},
+                       'caption': 'Analysis 03 (switch class with the Source tabs)'}]}
 
 
 def compare_references(A, src, variable='T', part='unsplit', depth_from=0, depth_to=2000):
@@ -209,13 +209,13 @@ def compare_references(A, src, variable='T', part='unsplit', depth_from=0, depth
         rows.append([ct, _r(val)])
     return {'result': {'obs_class': src, 'variable': V, 'part': part, 'depth_range_m': [depth_from, depth_to],
                        'columns': ['cost_type', 'value'], 'references': rows},
-            'views': [{'page': 'report', 'params': {'src': src, 'ct': ct, 'an': '02'},
-                       'caption': f'Analysis 02, {src} {ct}'} for ct in A.cost_types]}
+            'views': [{'page': 'report', 'params': {'src': src, 'ct': ct, 'an': '03'},
+                       'caption': f'Analysis 03, {src} {ct}'} for ct in A.cost_types]}
 
 
 def _bin_cost(A, src, ct, V, part, k):
     """Per bin over the levels k: (value, weight). Costs: summed cost / data over all years (bins weighted by
-    data, as analysis 02); mean term: the mean over the levels with a value."""
+    data, as analysis 03); mean term: the mean over the levels with a value."""
     if part == 'mean':
         mt = A.get(src, ct, f'meanterm__{V}__true__by_bin_depth').astype(float)[:, k]
         n = np.sum(np.isfinite(mt), axis=1).astype(float)
@@ -336,7 +336,7 @@ def offset_vs_variability(A, src, cost_type, variable='T', depth_from=0, depth_t
         res['mean_misfit_ref_minus_obs'] = _r(np.sum(np.where(ok, bias * cnt, 0)) / np.sum(np.where(ok, cnt, 0)))
         res['mean_misfit_units'] = 'degC' if V == 'T' else 'psu'
     return {'result': res, 'views': [
-        {'page': 'report', 'params': {'src': src, 'ct': cost_type, 'an': '02'}, 'caption': 'Analysis 02: ECCO\'s mean and anomaly terms, and the total misfit'},
+        {'page': 'report', 'params': {'src': src, 'ct': cost_type, 'an': '03'}, 'caption': 'Analysis 03: ECCO\'s mean and anomaly terms, and the total misfit'},
         {'page': 'explorer', 'params': {'src': src, 'ct': cost_type, 'V': V, 'part': 'bias', 'depth': f'k{k[len(k) // 2]}', 'years': 'all'},
          'caption': 'Cost map explorer: the mean misfit (ref − obs) per bin, red–blue'}]}
 
@@ -401,15 +401,15 @@ def observation_counts(A, src, variable='T', depth_from=0, depth_to=6000):
     if A.has(src, ct, f'tdc_{V}_count'):
         ym = A.get(src, ct, f'tdc_{V}_yyyymm'); c = A.get(src, ct, f'tdc_{V}_count').astype(float)[:, k].sum(1)
     else:
-        ym = A.get(src, ct, 'yyyymm'); c = A.get(src, ct, f'a03__a__{V}__unsplit__true__count_time').astype(float)
+        ym = A.get(src, ct, 'yyyymm'); c = A.get(src, ct, f'a07__a__{V}__unsplit__true__count_time').astype(float)
     yr = ym // 100
     per = [[int(y), int(c[yr == y].sum())] for y in np.unique(yr) if c[yr == y].sum() > 0]
-    tot = A.get(src, ct, f'a01_{V}_count_depth').astype(float)
+    tot = A.get(src, ct, f'a02_{V}_count_depth').astype(float)
     return {'result': {'obs_class': src, 'variable': V, 'depth_range_m': [depth_from, depth_to],
                        'total_values_in_range': int(tot[k].sum()), 'columns': ['year', 'values'], 'per_year': per,
                        'busiest_year': max(per, key=lambda r: r[1])[0] if per else None},
-            'views': [{'page': 'report', 'params': {'src': src, 'ct': ct, 'an': '01'},
-                       'caption': f'Analysis 01: {src} mean T and S and counts against depth'}]}
+            'views': [{'page': 'report', 'params': {'src': src, 'ct': ct, 'an': '02'},
+                       'caption': f'Analysis 02: {src} mean T and S and counts against depth'}]}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -542,7 +542,7 @@ def _text(html):
 
 
 def explain(A, topic):
-    """The report's own text on an analysis ('01'-'12') or a term: what it shows and how it is computed. Use it for
+    """The report's own text on an analysis ('01'-'14') or a term: what it shows and how it is computed. Use it for
     any question about what something means, before or instead of computing numbers."""
     from ecco_insitu.diagnostics.profile_analyses import guide, report
     t = str(topic).strip().lower().replace('analysis', '').strip()
@@ -562,7 +562,7 @@ def explain(A, topic):
         if t in (key, title.lower()) or t in title.lower():
             return {'result': {'guide_section': title, 'text': _text(body)[:6000]},
                     'views': [{'page': 'guide', 'params': {}, 'caption': f'The guide: {title}'}]}
-    raise ToolError(f'no text on {topic!r}; topics: an analysis number 01-12, "analyses", "terms", or a guide section: '
+    raise ToolError(f'no text on {topic!r}; topics: an analysis number 01-14, "analyses", "terms", or a guide section: '
                     + ', '.join(k for k, *_ in guide.SECTIONS))
 
 
@@ -598,14 +598,14 @@ SCHEMAS = [
             {'src': _SRC, 'cost_type': _CT, 'region': {'type': 'string'}, 'variable': _V, 'part': _PART,
              'depth_from': _Z, 'depth_to': _Z, 'lon_min': {'type': 'number'}, 'lon_max': {'type': 'number'},
              'lat_min': {'type': 'number'}, 'lat_max': {'type': 'number'}}, ['src', 'cost_type']),
-    _schema('explain', 'The report\'s own text: what an analysis (01-12) shows and how it is computed, the list of analyses '
+    _schema('explain', 'The report\'s own text: what an analysis (01-14) shows and how it is computed, the list of analyses '
             '("analyses"), the definitions of terms ("terms": cost, weights, sigma, the split), or a guide section '
             '(e.g. "attribution", "peak", "explorer", "viewer"). Use it for questions about meaning or method.',
             {'topic': {'type': 'string'}}, ['topic']),
     _schema('list_contents', 'The obs classes, cost types, variables, depth levels and years the analysis has.', {}, []),
-    _schema('cost_vs_depth', 'Cost per datum against depth (analysis 02) for one class and reference; the largest level.',
+    _schema('cost_vs_depth', 'Cost per datum against depth (analysis 03) for one class and reference; the largest level.',
             {'src': _SRC, 'cost_type': _CT, 'variable': _V, 'part': _PART, 'depth_from': _Z, 'depth_to': _Z}, ['src', 'cost_type']),
-    _schema('cost_vs_time', 'Cost per datum per year (analysis 03): highest and lowest years, trend per decade.',
+    _schema('cost_vs_time', 'Cost per datum per year (analysis 07): highest and lowest years, trend per decade.',
             {'src': _SRC, 'cost_type': _CT, 'variable': _V, 'part': {**_PART, 'enum': ['unsplit', 'anomaly']}}, ['src', 'cost_type']),
     _schema('compare_classes', 'Cost per datum of every obs class over one depth range.',
             {'cost_type': _CT, 'variable': _V, 'part': _PART, 'depth_from': _Z, 'depth_to': _Z}, ['cost_type']),
@@ -619,7 +619,7 @@ SCHEMAS = [
             {'src': _SRC, 'cost_type': _CT, 'variable': _V, 'part': _PART, 'depth_from': _Z, 'depth_to': _Z}, ['src', 'cost_type', 'depth_from', 'depth_to']),
     _schema('observation_counts', 'How many observations a class has, per year, over a depth range.',
             {'src': _SRC, 'variable': _V, 'depth_from': _Z, 'depth_to': _Z}, ['src']),
-    _schema('open_view', 'Open a page of the site with settings, when no numbers are needed. report: src, ct, an (01-12); '
+    _schema('open_view', 'Open a page of the site with settings, when no numbers are needed. report: src, ct, an (01-14); '
             'explorer: src, ct, V, part (unsplit|anomaly|mean|count|bias|nmis|sig), depth (all|k<level>), years (all|Y0-Y1); '
             'data: src, ref (clim|model), V, k (level index); questions; guide.',
             {'page': {'type': 'string', 'enum': ['report', 'explorer', 'data', 'questions', 'guide']},

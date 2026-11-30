@@ -84,7 +84,7 @@ def _a01_compare(datasets, labels, source, fig_dir):
     for ax, V in zip(axes, VARS):
         for i, (ds, lbl) in enumerate(zip(datasets, labels)):
             depth = ds.get('depth_m')
-            m = ds.get(f'a01_{V}_mean_depth')
+            m = ds.get(f'a02_{V}_mean_depth')
             if depth is None or m is None:
                 continue
             ax.plot(m, depth, color=_PALETTE[i % len(_PALETTE)], label=lbl, lw=1.4)
@@ -94,18 +94,18 @@ def _a01_compare(datasets, labels, source, fig_dir):
         ax.legend(fontsize=7)
         ax.set_title(V)
     fig.suptitle(f'{source}: A1 — Global mean T & S vs depth')
-    _savefig(fig, fig_dir / '01_mean_T_S_depth.png')
+    _savefig(fig, fig_dir / '02_mean_T_S_depth.png')
 
 
 def _a02_compare(datasets, labels, source, fig_dir, sp, wv):
-    """Analyses 2 and 9: cost vs depth."""
+    """Analyses 03 and 05: cost vs depth."""
     pfx_tmpl = f'a__{{V}}__{sp}__{wv}'
     fig, axes = plt.subplots(1, 2, figsize=(9, 6), sharey=True)
     for ax, V in zip(axes, VARS):
         pfx = pfx_tmpl.format(V=V)
         for i, (ds, lbl) in enumerate(zip(datasets, labels)):
             depth = ds.get('depth_m')
-            m = ds.get(f'a02__{pfx}__mean_depth')
+            m = ds.get(f'a03__{pfx}__mean_depth')
             if depth is None or m is None:
                 continue
             ax.plot(m, depth, color=_PALETTE[i % len(_PALETTE)], label=lbl, lw=1.4)
@@ -115,18 +115,18 @@ def _a02_compare(datasets, labels, source, fig_dir, sp, wv):
         ax.legend(fontsize=7)
         ax.set_title(V)
     fig.suptitle(f'{source}: A2/9 — Mean cost vs depth ({sp}, {wv})')
-    _savefig(fig, fig_dir / f'02_cost_depth_{sp}_{wv}.png')
+    _savefig(fig, fig_dir / f'03_cost_depth_{sp}_{wv}.png')
 
 
 def _a03_compare(datasets, labels, source, fig_dir, sp, wv):
-    """Analysis 3: mean cost per datum vs time."""
+    """Analysis 07: mean cost per datum vs time."""
     pfx_tmpl = f'a__{{V}}__{sp}__{wv}'
     fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
     for ax, V in zip(axes, VARS):
         pfx = pfx_tmpl.format(V=V)
         for i, (ds, lbl) in enumerate(zip(datasets, labels)):
             ym = ds.get('yyyymm')
-            m  = ds.get(f'a03__{pfx}__mean_per_datum_time')
+            m  = ds.get(f'a07__{pfx}__mean_per_datum_time')
             if ym is None or m is None:
                 continue
             x = ym / 100.0
@@ -135,11 +135,11 @@ def _a03_compare(datasets, labels, source, fig_dir, sp, wv):
         ax.legend(fontsize=7)
     axes[-1].set_xlabel('Time')
     fig.suptitle(f'{source}: A3 — Mean cost per datum vs time ({sp}, {wv})')
-    _savefig(fig, fig_dir / f'03_cost_time_{sp}_{wv}.png')
+    _savefig(fig, fig_dir / f'07_cost_time_{sp}_{wv}.png')
 
 
 def _a07_compare(datasets, labels, source, fig_dir, sp, wv):
-    """Analysis 7: zonal mean cost per datum vs depth (one panel per dataset)."""
+    """Analysis 11: zonal mean cost per datum vs depth (one panel per dataset)."""
     for V in VARS:
         pfx = f'a__{V}__{sp}__{wv}'
         n_ds = len(datasets)
@@ -147,14 +147,14 @@ def _a07_compare(datasets, labels, source, fig_dir, sp, wv):
         if n_ds == 1:
             axes = [axes]
         lat_centers = (LAT_EDGES[:-1] + LAT_EDGES[1:]) / 2
-        all_data = [ds.get(f'a07__{pfx}__zonal_mean_depth') for ds in datasets]
+        all_data = [ds.get(f'a11__{pfx}__zonal_mean_depth') for ds in datasets]
         all_finite = [d[np.isfinite(d)] for d in all_data if d is not None]
         vmax = np.nanpercentile(np.concatenate(all_finite), 98) if all_finite else 1.0
         if not (np.isfinite(vmax) and vmax > 0):
             vmax = 1.0
         for ax, ds, lbl in zip(axes, datasets, labels):
             depth = ds.get('depth_m')
-            m = ds.get(f'a07__{pfx}__zonal_mean_depth')
+            m = ds.get(f'a11__{pfx}__zonal_mean_depth')
             if depth is None or m is None:
                 ax.set_title(f'{lbl}: no data')
                 continue
@@ -166,17 +166,17 @@ def _a07_compare(datasets, labels, source, fig_dir, sp, wv):
         axes[0].set_ylabel('Depth (m)')
         plt.colorbar(im, ax=axes[-1], label=f'{V} cost/datum ({sp}, {wv})')
         fig.suptitle(f'{source}: A7 — Zonal {V} cost/datum ({sp}, {wv})')
-        _savefig(fig, fig_dir / f'07_zonal_{V}_{sp}_{wv}.png')
+        _savefig(fig, fig_dir / f'11_zonal_{V}_{sp}_{wv}.png')
 
 
 def _a08_compare(datasets, labels, source, fig_dir, sp, wv):
-    """Analysis 8: histogram comparison."""
+    """Analysis 12: histogram comparison."""
     bin_centers = (HIST_EDGES[:-1] + HIST_EDGES[1:]) / 2
     fig, axes = plt.subplots(1, 2, figsize=(10, 5))
     for ax, V in zip(axes, VARS):
         pfx = f'a__{V}__{sp}__{wv}'
         for i, (ds, lbl) in enumerate(zip(datasets, labels)):
-            h = ds.get(f'a08__{pfx}__histogram')
+            h = ds.get(f'a12__{pfx}__histogram')
             if h is None or h.sum() == 0:
                 continue
             ax.plot(bin_centers, h / h.sum(), color=_PALETTE[i % len(_PALETTE)],
@@ -187,18 +187,18 @@ def _a08_compare(datasets, labels, source, fig_dir, sp, wv):
         ax.legend(fontsize=7)
         ax.set_title(V)
     fig.suptitle(f'{source}: A8 — Histogram ({sp}, {wv})')
-    _savefig(fig, fig_dir / f'08_histogram_{sp}_{wv}.png')
+    _savefig(fig, fig_dir / f'12_histogram_{sp}_{wv}.png')
 
 
 def _a10_compare(datasets, labels, source, fig_dir, sp, wv):
-    """Analysis 10: cost per datum by depth range."""
+    """Analysis 06: cost per datum by depth range."""
     fig, axes = plt.subplots(1, 2, figsize=(9, 5))
     x = np.arange(N_DEPTH_RANGES)
     width = 0.8 / max(len(datasets), 1)
     for ax, V in zip(axes, VARS):
         pfx = f'a__{V}__{sp}__{wv}'
         for i, (ds, lbl) in enumerate(zip(datasets, labels)):
-            vals = ds.get(f'a10__{pfx}__by_depth_range')
+            vals = ds.get(f'a06__{pfx}__by_depth_range')
             if vals is None:
                 continue
             ax.bar(x + i * width, vals, width, label=lbl,
@@ -209,7 +209,7 @@ def _a10_compare(datasets, labels, source, fig_dir, sp, wv):
         ax.set_title(V)
         ax.legend(fontsize=7)
     fig.suptitle(f'{source}: A10 — Cost/datum by depth range ({sp}, {wv})')
-    _savefig(fig, fig_dir / f'10_depth_ranges_{sp}_{wv}.png')
+    _savefig(fig, fig_dir / f'06_depth_ranges_{sp}_{wv}.png')
 
 # ---------------------------------------------------------------------------
 # Main compare function

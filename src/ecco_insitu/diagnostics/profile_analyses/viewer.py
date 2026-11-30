@@ -65,7 +65,7 @@ results as the report&rsquo;s figures.</p>
   s the mean of &sigma;&sup2; over the bin&rsquo;s n data (as <code>cost_profiles.F</code>). One value per bin and level; averaged over
   the selected levels. Defined over the whole record, so the time selection is off. Its values are typically much larger than
   the per-datum terms, since a bin&rsquo;s offset counts as up to 9 data: compare maps of the mean term with each other, not with the
-  other parts. Here it is per bin and level, to compare bins; analysis&nbsp;02 shows it per datum of each level, where it adds to the
+  other parts. Here it is per bin and level, to compare bins; analysis&nbsp;03 shows it per datum of each level, where it adds to the
   anomaly term to give ECCO&rsquo;s cost. The explorer opens on it.</td></tr>
 <tr><td>ECCO anomaly term</td><td>The other term of ECCO&rsquo;s cost: the <strong>cost per datum</strong>, (&Delta;V/&sigma;)&sup2;, after
   removing the bin&rsquo;s <em>long-term mean misfit</em> at each depth level, so it measures how well the <em>variations in time</em>
@@ -99,7 +99,7 @@ results as the report&rsquo;s figures.</p>
 <tr><td>flagged spikes</td><td>Levels where the mean cost per datum of this class stands out: above 0.5 and at least 1.4 times the
   median of the levels 300&ndash;1000&nbsp;m above and below it (levels with at least 30 data). The list gives the level&rsquo;s
   value and that median, and whether it was flagged in the total misfit or the ECCO anomaly term. Use it to find <em>where</em> a peak in
-  the report&rsquo;s cost-vs-depth plots (analyses 2 and 9) comes from.</td></tr>
+  the report&rsquo;s cost-vs-depth plots (analyses 03 and 05) comes from.</td></tr>
 <tr><td>(list)</td><td>The level, band, group or spike to show.</td></tr>
 <tr><td rowspan="5">Time</td><td>all years</td><td>Every year of the record. Fast: uses a small all-years summary.</td></tr>
 <tr><td>the two handles</td><td>A range of years: drag the left handle for the first year and the right one for the last. The map
@@ -138,7 +138,7 @@ ten below the max).</p>
 
 <h4>Below the maps: the depth profile and the clicked bin (since 2026-11-02)</h4>
 <p><b>Depth profile of the selection</b>: for the current class, cost type, variable, cost part and years, the mean over bins at each
-depth level (red), as analysis&nbsp;02 draws it, with the number of bins per level (gray, log scale, right). <b>Same bins at every
+depth level (red), as analysis&nbsp;03 draws it, with the number of bins per level (gray, log scale, right). <b>Same bins at every
 depth</b> adds a blue curve over only the bins that have data at <em>every</em> level of the chosen range (default 2000&ndash;2800&nbsp;m).
 A jump in the red curve that the blue one does not show comes from <em>which bins are counted</em> changing with depth, not from the
 water. (Example: PFL vs V4r6 mean term at 2200&ndash;2400&nbsp;m: red 4.9&ndash;5.6, blue 2.3&ndash;2.4; most floats stop at 2000&nbsp;m,
@@ -169,7 +169,7 @@ depth or years. With a region:</p>
 <p>Choose a <b>depth range</b> around the bump: it is the shaded band on the depth-profile plot. Set it with the &ldquo;from / to&rdquo;
 menus, or on the plot: drag the band&rsquo;s top or bottom edge (the purple handles), drag inside it to move it, or drag across an empty
 part of the plot to draw a new band. Choosing a range does nothing by itself; then press <b>Investigate the peak in this range</b>
-(or follow &ldquo;investigate&rdquo; under analysis&nbsp;02 in the report). A short plain-language summary comes first.
+(or follow &ldquo;investigate&rdquo; under analysis&nbsp;03 in the report). A short plain-language summary comes first.
 The page runs three fixed steps and reports the numbers; it does not interpret them:</p>
 <ol>
 <li><b>Peak</b>: the level with the largest value of the curve in the range, its number of bins, and the levels just above and below.</li>
@@ -350,7 +350,7 @@ def _spikes(res, V, core, depth):
     d = np.asarray(depth, float)
     out = []
     for part, sp in (('unsplit', 'unsplit'), ('anomaly', core)):
-        r = res[('a02', V, sp, 'true')]
+        r = res[('a03', V, sp, 'true')]
         m = np.where(r['count'] >= 30, r['mean'], np.nan)
         for k in range(len(m)):
             if not np.isfinite(m[k]) or m[k] <= 0.5:

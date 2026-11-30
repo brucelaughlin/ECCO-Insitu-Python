@@ -15,7 +15,7 @@ HTML + PDF instead.
 
 Structure of the interactive document:
   - Title bar with collapsible glossary and metadata
-  - Three tab rows: source | cost type | analysis (01–10)
+  - Three tab rows: source | cost type | analysis (01–14, in six groups)
   - Figure panel (selected combination) + description side panel
   - Outstanding issues and run metadata in collapsible side-panel sections
 """
@@ -38,29 +38,38 @@ import yaml
 _CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 _ANALYSIS_TITLES = {
-    '01': 'Global mean T and S vs depth',
-    '02': 'Cost vs depth, three weight versions (final, nosf, true): ECCO\'s two terms (mean, anomaly) and the total misfit',
-    '03': 'Global mean cost per datum vs time',
-    '04': 'Total cost per month',
-    '05': 'Vertically integrated (summed) cost per geodesic bin',
-    '06': 'Vertically integrated cost per datum per geodesic bin',
-    '07': 'Zonal mean cost per datum vs depth',
-    '08': 'Histogram of per-datum cost',
-    '09': 'Normalized misfit squared, (ref − obs)²/σ², vs depth: analysis 02’s true-weight lines on their own axis',
-    '10': 'Global mean cost per datum by depth range',
-    '11': 'Supplemental: cost vs depth, data inside vs after the climatology\'s years',
-    '12': 'Supplemental: ECCO anomaly term with own vs pooled (cost_profiles.F) bin means',
-    '13': 'Supplemental: number of observations per month and depth band',
+    '01': 'Number of observations per month and depth band',
+    '02': 'Global mean T and S vs depth',
+    '03': 'Cost vs depth, three weight versions (final, nosf, true): ECCO\'s two terms (mean, anomaly) and the total misfit',
+    '04': 'The ECCO mean term per bin set, and the offsets themselves, vs depth',
+    '05': 'Cost per datum in units of the assumed error, (ref − obs)²/σ², vs depth, true weights: the ECCO anomaly term and the total misfit',
+    '06': 'Global mean cost per datum by depth range',
+    '07': 'Global mean cost per datum vs time',
+    '08': 'Total cost per month',
+    '09': 'Vertically integrated (summed) cost per geodesic bin',
+    '10': 'Vertically integrated cost per datum per geodesic bin',
+    '11': 'Zonal mean cost per datum vs depth',
+    '12': 'Histogram of per-datum cost',
+    '13': 'Check: cost vs depth, data inside vs after the climatology\'s years',
+    '14': 'Check: ECCO anomaly term with own vs pooled (cost_profiles.F) bin means',
 }
 
 _ANALYSIS_DESC = {
     '01': (
+        'How many observations this obs class has, when and at what depth. Across: '
+        'time, one column per month. Down: depth bands (finer near the surface). Each cell&rsquo;s color is the '
+        'number of observations (values the chain kept, weight&nbsp;&gt;&nbsp;0) in that month and depth band, on a '
+        'log scale: each step of the color bar is ten times more. White: none. Observations only, so it is the same '
+        'for every cost type. Use it to see, for example, when Argo floats started reaching 2000&nbsp;m, or which years '
+        'and depths a cost curve rests on few data.'
+    ),
+    '02': (
         'Mean observed T and S at each depth level, over all data of this obs class with '
         'weight&nbsp;&gt;&nbsp;0 (all years pooled). Observed values only: no reference or cost, so '
         'this figure is the same for every cost type. Levels with no data are left blank. '
         'Right panel: number of data at each level.'
     ),
-    '02': (
+    '03': (
         'Per weight version (colors), at every depth level <em>k</em>, four lines, <strong>all per datum of the level</strong>. '
         'The three ECCO lines are divided by |D<sub>k</sub>|, the level&rsquo;s data that are in a bin set (a geodesic bin '
         'and its offset; the data the anomaly term is defined for), so they add up exactly:'
@@ -81,19 +90,50 @@ _ANALYSIS_DESC = {
 
         'Right panel: number of data at each level.'
     ),
-    '03': (
+    '04': (
+        'The ECCO mean term seen per geodesic bin rather than per datum, and the offsets '
+        'behind it. At each depth level <em>k</em>, over the bin sets of the level (bins with data there; this obs '
+        'class&rsquo;s own bin means; <em>n</em> data in a bin set, |B<sub>k</sub>| bin sets, |D<sub>k</sub>| data):'
+        '<br>&bull; <strong>left, the typical bin set&rsquo;s mean term</strong>, M<sub>k</sub>&nbsp;=&nbsp;(1/|B<sub>k</sub>|)&nbsp;'
+        '&Sigma;<sub>B</sub>&nbsp;<em>w&#772;</em><sub>B</sub>&nbsp;<em>b</em><sub>B</sub>&sup2;, per weight version: how large a '
+        'bin&rsquo;s long-term offset is in units of its own assumed error, '
+        '<em>w&#772;</em>&nbsp;=&nbsp;1/max(<em>s</em>/<em>n</em>,&nbsp;<em>s</em>/9). Analysis&nbsp;03&rsquo;s mean-term line is the '
+        'same sum divided by the level&rsquo;s data instead: M<sub>k</sub>/<em>n&#772;</em><sub>k</sub>, with '
+        '<em>n&#772;</em><sub>k</sub>&nbsp;=&nbsp;|D<sub>k</sub>|/|B<sub>k</sub>| the mean number of data per bin set (hundreds near '
+        'the surface). Look here to compare depths by how biased a typical bin is; look at analysis&nbsp;03 for how much the '
+        'offsets weigh in ECCO&rsquo;s cost.'
+        '<br>&bull; <strong>right, the offsets themselves</strong>, <em>b</em><sub>B</sub>&nbsp;=&nbsp;mean(V<sub>ref</sub>&nbsp;&minus;&nbsp;V) '
+        'over the bin set&rsquo;s data, in &deg;C or psu (reference minus observation, the sign of the misfit everywhere on this site): '
+        'the mean over the bin sets of |<em>b</em><sub>B</sub>| (solid) and of <em>b</em><sub>B</sub> (dashed; positive: the reference is '
+        'warmer or saltier than the observations).'
+        '<br>Right panel: the number of bin sets |B<sub>k</sub>|. Levels with fewer than 30 bin sets are not drawn.'
+    ),
+    '05': (
+        '<strong>Two of analysis&nbsp;03&rsquo;s red lines</strong> (the <code>true</code> weights), on an axis of '
+        'their own: at each depth level, the mean over its data of (&Delta;V/&sigma;)&sup2;, the ECCO anomaly term '
+        '(solid; own bin means) and the total misfit (dashed; not part of ECCO&rsquo;s cost). With the true weight 1/&sigma;&sup2;, the value is the '
+        'squared misfit in units of the assumed error: 1 means the observations are, on average, one &sigma; from '
+        'the reference. The ECCO mean term and ECCO&rsquo;s cost (their sum) are in analysis&nbsp;03, on the same per-datum scale. '
+        'Right panel: number of data at each level.'
+    ),
+    '06': (
+        'Mean (&Delta;V/&sigma;)&sup2; (<code>true</code> weights) over all data in each depth range: '
+        '0&ndash;100, 0&ndash;250, 0&ndash;500, 0&ndash;700 and 0&ndash;2000&nbsp;m (each range starts at '
+        'the surface): the ECCO anomaly term (own bin means) and the total misfit (not part of ECCO&rsquo;s cost).'
+    ),
+    '07': (
         'Cost per datum, (&Delta;V/&sigma;)&sup2; with &gamma; and sf removed (<code>true</code> '
         'weights), averaged over all data in each month of the record: the ECCO anomaly term (solid; own bin '
         'means) and the total misfit (dashed; not part of ECCO&rsquo;s cost). The ECCO mean term has no months.'
     ),
-    '04': (
+    '08': (
         'For each month of the record, the cost summed over every datum (all profiles and depth levels) '
         'of this obs class in that month, as the total misfit (not part of ECCO&rsquo;s cost), one line per weight version (<code>final</code>, '
         '<code>nosf</code>, <code>true</code>), log scale. Not an average: not divided by the number of '
         'data. Top panel: number of data per month. Dividing the <code>true</code> line by it gives '
-        'analysis&nbsp;3 (total misfit).'
+        'analysis&nbsp;07 (total misfit).'
     ),
-    '05': (
+    '09': (
         'For each geodesic bin (10,242 bins of roughly equal area): the sum of <em>w</em>&nbsp;&middot;&nbsp;'
         '(V&nbsp;&minus;&nbsp;V<sub>ref</sub>)&sup2; over every profile in the bin and every depth level of '
         'those profiles, all years, <code>final</code> weights, total misfit. Each datum counts with its own '
@@ -108,7 +148,7 @@ _ANALYSIS_DESC = {
         'stereographic maps. Bins with no data are blank. The color scale ends at the 98th percentile; '
         'higher values use the top color. Click a figure to see it full width.'
     ),
-    '06': (
+    '10': (
         'For each geodesic bin: the cost summed over all depth levels and data, divided by the number '
         'of data (cost per datum), <code>true</code> weights, total misfit. Bottom row: the number of profiles in '
         'each bin (the &ldquo;n&rdquo; behind the per-datum values; for a depth band, profiles with at least one '
@@ -117,37 +157,24 @@ _ANALYSIS_DESC = {
         'depth, cost part or 5-year period use the <strong>Cost map explorer</strong> (top right). Bins with no data are blank. The color '
         'scale ends at the 98th percentile; higher values use the top color. Click a figure to see it full width.'
     ),
-    '07': (
+    '11': (
         'Cost per datum (<code>true</code> weights) in 5&deg; latitude bands at each depth level, all three parts on the '
-        'same footing, as analysis&nbsp;2: each part summed over the geodesic bins whose centers are in the band and divided '
+        'same footing, as analysis&nbsp;03: each part summed over the geodesic bins whose centers are in the band and divided '
         'by the band&rsquo;s data at the level (the ECCO terms by the data in a bin set, the total misfit by all), so in a band '
         'the ECCO mean term plus the ECCO anomaly term is ECCO&rsquo;s cost per datum. A datum is in the band of its bin&rsquo;s '
         'center, as its bin&rsquo;s mean term is. <strong>Cost</strong> row: which part. One color scale for the three, ending '
         'at the 98th percentile; higher values use the top color. '
         'Right panel: number of data at each level.'
     ),
-    '08': (
+    '12': (
         'Distribution of log&#x2081;&#x2080; of each datum&rsquo;s cost (total misfit), one line per weight '
         'version, normalized to sum to 1. For <code>true</code>, 0 means the datum is 1&sigma; from the '
         'reference and 2 means 10&sigma;. Dotted line: cost&nbsp;=&nbsp;100, step&nbsp;06&rsquo;s '
         'single-datum QC limit against climatology. The histogram covers costs from 10<sup>&minus;4</sup> to 10<sup>5</sup>; '
         'the legend gives the number of data outside that range or with cost 0, which are not shown.'
     ),
-    '09': (
-        '<strong>The same numbers as analysis&nbsp;2&rsquo;s red lines</strong> (the <code>true</code> weights), on an axis of '
-        'their own: at each depth level, the mean over its data of (&Delta;V/&sigma;)&sup2;, the ECCO anomaly term '
-        '(solid; own bin means) and the total misfit (dashed; not part of ECCO&rsquo;s cost). With the true weight 1/&sigma;&sup2;, the value is the '
-        'squared misfit in units of the assumed error: 1 means the observations are, on average, one &sigma; from '
-        'the reference. The ECCO mean term and ECCO&rsquo;s cost (their sum) are in analysis&nbsp;2, on the same per-datum scale. '
-        'Right panel: number of data at each level.'
-    ),
-    '10': (
-        'Mean (&Delta;V/&sigma;)&sup2; (<code>true</code> weights) over all data in each depth range: '
-        '0&ndash;100, 0&ndash;250, 0&ndash;500, 0&ndash;700 and 0&ndash;2000&nbsp;m (each range starts at '
-        'the surface): the ECCO anomaly term (own bin means) and the total misfit (not part of ECCO&rsquo;s cost).'
-    ),
-    '11': (
-        '<strong>Supplemental; not one of the ten core analyses.</strong> As analysis&nbsp;9 '
+    '13': (
+        'As analysis&nbsp;05 '
         '(cost per datum vs depth, <code>true</code> weights), but with the data split by year: data '
         'from the years the climatology covers (blue; WOA23 here averages 1991&ndash;2020) and data from '
         'after them (red, labeled with the class&rsquo;s own last year), the ECCO anomaly term (solid) and the total misfit (dashed). '
@@ -160,29 +187,29 @@ _ANALYSIS_DESC = {
         'one period is still <em>w</em>(<em>r</em>&nbsp;&minus;&nbsp;<em>b</em>)&sup2; with <em>b</em> the all-years mean misfit of its bin set, '
         'so a period whose mean misfit differs from <em>b</em> has a larger anomaly term.'
     ),
-    '12': (
-        '<strong>Supplemental.</strong> The ECCO anomaly term (cost per datum, <code>true</code> '
-        'weights) computed two ways: with this obs class&rsquo;s own bin means (blue; what the core analyses '
+    '14': (
+        'The ECCO anomaly term (cost per datum, <code>true</code> '
+        'weights) computed two ways: with this obs class&rsquo;s own bin means (blue; what the other analyses '
         'show) and with bin means pooled over all obs classes (red; what ECCO v4r6&rsquo;s '
         '<code>cost_profiles.F</code> does, and equal to <code>ecco-insitu model-cost</code> for vs V4r6). '
         'The total misfit for reference (dashed). The pooled version&rsquo;s mean term covers all classes together, so '
         'it can&rsquo;t be shown per class; its total is under Metadata.'
     ),
-    '13': (
-        '<strong>Supplemental.</strong> How many observations this obs class has, when and at what depth. Across: '
-        'time, one column per month. Down: depth bands (finer near the surface). Each cell&rsquo;s color is the '
-        'number of observations (values the chain kept, weight&nbsp;&gt;&nbsp;0) in that month and depth band, on a '
-        'log scale: each step of the color bar is ten times more. White: none. Observations only, so it is the same '
-        'for every cost type. Use it to see, for example, when Argo floats started reaching 2000&nbsp;m, or which years '
-        'and depths a cost curve rests on few data.'
-    ),
 }
-SUPPLEMENTAL = {'11': 'year split', '12': 'split: own vs pooled', '13': 'counts: time × depth'}
+# the analyses in groups, in the order of the tabs: (group name, its analyses)
+ANALYSIS_GROUPS = (
+    ('The data', ('01', '02')),
+    ('Cost vs depth', ('03', '04', '05', '06')),
+    ('Cost vs time', ('07', '08')),
+    ('Cost in space', ('09', '10', '11')),
+    ('Distribution', ('12',)),
+    ('Checks and variants', ('13', '14')),
+)
 # short names for the analysis buttons (written slanted above them); the full titles are in _ANALYSIS_TITLES
 _ANALYSIS_SHORT = {
-    '01': 'mean T, S', '02': 'cost vs depth', '03': 'cost vs time', '04': 'total cost', '05': 'map (sum)',
-    '06': 'map (per datum)', '07': 'zonal mean', '08': 'histogram', '09': 'cost in σ units', '10': 'depth ranges',
-    '11': 'clim. years split', '12': 'own vs pooled', '13': 'obs counts',
+    '01': 'obs counts', '02': 'mean T, S', '03': 'cost vs depth', '04': 'mean term per bin', '05': 'cost in σ units',
+    '06': 'depth ranges', '07': 'cost vs time', '08': 'total cost', '09': 'map (sum)', '10': 'map (per datum)',
+    '11': 'zonal mean', '12': 'histogram', '13': 'clim. years split', '14': 'own vs pooled',
 }
 
 _GLOSSARY_HTML = """
@@ -208,7 +235,7 @@ expected RMS difference between Arctic observations and the climatology (bias in
 from 1992&ndash;2023 observations and smoothed toward its neighbors. South of 60&deg;S: for now, a constant
 (10&nbsp;&deg;C, 5&nbsp;psu), which makes those observations count very little. S has a floor of 0.005&nbsp;psu.</p>
 <p><strong>Weight versions</strong>: the figures show the cost with three choices of <em>w</em>. All use the same misfit
-&Delta;V&nbsp;=&nbsp;V&nbsp;&minus;&nbsp;V<sub>ref</sub>, squared, so its sign doesn&rsquo;t matter here. Analysis&nbsp;2 draws all three; analysis&nbsp;9 is
+&Delta;V&nbsp;=&nbsp;V&nbsp;&minus;&nbsp;V<sub>ref</sub>, squared, so its sign doesn&rsquo;t matter here. Analysis&nbsp;03 draws all three; analysis&nbsp;05 is
 its <code>true</code> lines alone.</p>
 <table class="gloss-table">
 <tr><th>Label</th><th>Cost per datum</th><th>Meaning</th></tr>
@@ -234,7 +261,7 @@ fit. V5r1&rsquo;s settings are not known; assumed the same.</p>
         the bin&rsquo;s data (all years and months pooled):
         <em>w&#772;</em>&nbsp;&middot;&nbsp;(V&#772;&nbsp;&minus;&nbsp;V&#772;<sub>ref</sub>)&sup2;, with
         <em>w&#772;</em>&nbsp;=&nbsp;1&nbsp;/&nbsp;max(<em>s</em>/<em>n</em>,&nbsp;<em>s</em>/9), <em>s</em>&nbsp;=&nbsp;mean(1/<em>w</em>),
-        <em>n</em>&nbsp;=&nbsp;number of data. One value per bin and level. On a depth plot (analysis&nbsp;2) it is shown per datum
+        <em>n</em>&nbsp;=&nbsp;number of data. One value per bin and level. On a depth plot (analysis&nbsp;03) it is shown per datum
         of the level, &Sigma;<sub>i</sub>&nbsp;J<sub>i,k</sub>&nbsp;/&nbsp;|D<sub>k</sub>|, so it adds to the anomaly term; the explorer&rsquo;s
         maps show it per bin and level, to compare bins.</td></tr>
 <tr><td>ECCO anomaly term</td>
@@ -246,7 +273,7 @@ fit. V5r1&rsquo;s settings are not known; assumed the same.</p>
 </table>
 <p><strong>Which data make the bin means:</strong> in this report, this obs class&rsquo;s own data
 (our choice, 2026-10-29; see Notes). <code>cost_profiles.F</code> pools all obs classes instead: that
-version is supplemental analysis&nbsp;12, and it equals <code>ecco-insitu model-cost</code> for vs V4r6.</p>
+version is analysis&nbsp;14, and it equals <code>ecco-insitu model-cost</code> for vs V4r6.</p>
 
 <p><strong>Cost types</strong>: what V<sub>ref</sub> is.</p>
 <table class="gloss-table">
@@ -261,18 +288,19 @@ version is supplemental analysis&nbsp;12, and it equals <code>ecco-insitu model-
         model cell nearest the profile itself. Also ends December 2025. The profiles, bins and &sigma; are the same as for
         V4r6, so the two compare directly.</td></tr>
 <tr><td><code>compare V4r6 and V5r1</code></td>
-    <td>The two models side by side, for the analyses where that makes sense: line plots (02, 03, 09, 10) draw both
-        models (V4r6 blue, V5r1 orange); maps (06) and zonal sections (07) show V5r1 &minus; V4r6 of the cost per datum
+    <td>The two models side by side, for the analyses where that makes sense: line plots (03, 05, 06, 07) draw both
+        models (V4r6 blue, V5r1 orange); maps (10) and zonal sections (11) show V5r1 &minus; V4r6 of the cost per datum
         (red: V5r1 fits worse there, blue: better), on a scale centered on 0. The Cost map explorer has the same comparison
         for any depth, years and region, and also the <em>model difference</em>: V5r1&rsquo;s value minus V4r6&rsquo;s in
         &deg;C or psu, compared at the places and times of the observations (not a cost).</td></tr>
 </table>
 <p><strong>Axes:</strong> within each obs class, a given figure uses the same axis and color ranges in every cost type.
 Figure titles name the cost type. Controls that don&rsquo;t change the selected figure are grayed out (cost type for
-analysis&nbsp;1). Switching obs class keeps the selected cost type and analysis. Every obs class has the same figures
+analysis&nbsp;02). Switching obs class keeps the selected cost type and analysis. Every obs class has the same figures
 and layout; a variable a class doesn&rsquo;t measure (salinity for XBT) gets an empty panel labeled &ldquo;no S data&rdquo;.</p>
-<p><strong>Supplemental analyses</strong> (dashed tabs, after the ten core analyses) are extras beyond the
-team&rsquo;s specification. Analysis&nbsp;11 splits the data into the years the climatology covers and the years
+<p><strong>The analyses in groups</strong> (named under the buttons): the data (01, 02); cost against depth (03&ndash;06);
+cost against time (07, 08); cost in space (09&ndash;11); the distribution of the cost per datum (12); checks and variants
+(13, 14). Analysis&nbsp;13 splits the data into the years the climatology covers and the years
 after; the climatology&rsquo;s years are read from the climatology file of the run.</p>
 """
 
@@ -306,7 +334,7 @@ def _split_rows(meta):
             with netCDF4.Dataset(f) as nc:
                 nc.set_auto_mask(False)
                 for V in ('T', 'S'):
-                    names = [f'a10__a__{V}__{sp}__true__by_depth_range' for sp in ('unsplit', 'split', 'split_own')]
+                    names = [f'a06__a__{V}__{sp}__true__by_depth_range' for sp in ('unsplit', 'split', 'split_own')]
                     if not all(n in nc.variables for n in names):
                         continue
                     v = [float(nc[n][-1]) for n in names]
@@ -333,9 +361,9 @@ def _split_comparison_html(metas):
         return ''
     return f"""
 <h3 id="n-split">5. Pooled vs own-class split (anomaly term)</h3>
-<p>Mean cost per datum, (&Delta;V/&sigma;)&sup2; (<code>true</code> weights), over 0&ndash;2000&nbsp;m, from analysis 10.
-<code>pooled</code> removes the mean misfit of all obs classes pooled (as <code>cost_profiles.F</code>; analysis 12);
-<code>own</code> removes the class&rsquo;s own mean (the core analyses).</p>
+<p>Mean cost per datum, (&Delta;V/&sigma;)&sup2; (<code>true</code> weights), over 0&ndash;2000&nbsp;m, from analysis 06.
+<code>pooled</code> removes the mean misfit of all obs classes pooled (as <code>cost_profiles.F</code>; analysis 14);
+<code>own</code> removes the class&rsquo;s own mean (every other analysis).</p>
 {''.join(parts)}
 <p><strong>What the difference means.</strong> The gap between pooled and own is the
 extra cost from a class&rsquo;s own mean misfit differing from the shared one, i.e. its offset relative to the
@@ -362,15 +390,15 @@ def _year_rows(meta):
         for f in sorted(out.glob(f'*/analysis_*_{ct}.nc')):
             with netCDF4.Dataset(f) as nc:
                 nc.set_auto_mask(False)
-                if 'a11__a__T__unsplit__true__in_clim_years__mean_depth' not in nc.variables:
+                if 'a13__a__T__unsplit__true__in_clim_years__mean_depth' not in nc.variables:
                     continue
                 top = nc['depth_m'][:] <= 2000
                 for V in ('T', 'S'):
                     vals, ns = [], []
                     for sp in ('unsplit', 'split_own'):
                         for pe in ('in_clim_years', 'after_clim_years'):
-                            m = nc[f'a11__a__{V}__{sp}__true__{pe}__mean_depth'][:]
-                            c = nc[f'a11__a__{V}__{sp}__true__{pe}__count_depth'][:]
+                            m = nc[f'a13__a__{V}__{sp}__true__{pe}__mean_depth'][:]
+                            c = nc[f'a13__a__{V}__{sp}__true__{pe}__count_depth'][:]
                             n = int(c[top].sum())
                             vals.append(float(np.nansum(m[top] * c[top]) / n) if n else np.nan)
                             ns.append(n)
@@ -400,7 +428,7 @@ def _year_split_html(metas):
     if not parts:
         return ''
     return f"""
-<h3 id="n-year">6. Year split (supplemental analysis 11)</h3>
+<h3 id="n-year">6. Year split (analysis 13)</h3>
 <p>Mean cost per datum, (&Delta;V/&sigma;)&sup2; (<code>true</code> weights), over 0&ndash;2000&nbsp;m, for data from the
 climatology&rsquo;s years and from after them.</p>
 {''.join(parts)}
@@ -421,7 +449,7 @@ def _excluded_note(metas):
     return (
         '<div class="excl-note"><strong>&#9888; The Black Sea is left out of the model costs.</strong> '
         f'Profiles in the {", ".join(areas[:-1])} and {areas[-1]} are <b>not counted</b> in any cost against V4r6 or V5r1 (every analysis, '
-        'map, explorer view and the chatbot); the climatology costs and analysis&nbsp;01 keep them. Why: ECCO V5r1&rsquo;s Black '
+        'map, explorer view and the chatbot); the climatology costs and analysis&nbsp;02 keep them. Why: ECCO V5r1&rsquo;s Black '
         'Sea is far too warm at depth (about 13.6&nbsp;&deg;C at 1,200&nbsp;m against about 8.9&nbsp;&deg;C observed), so it alone was '
         '<b>25&nbsp;%</b> of the CTD cost against V5r1 from 0.3&nbsp;% of the bins (Argo: 6&nbsp;%), and it hid the rest of the '
         'comparison. V4r6 has no Black Sea, so leaving it out keeps the two models comparable. A choice for this demo '
@@ -442,34 +470,34 @@ attribution tools work: the <a href="guide.html">Guide</a>.</p>
 
 <h3 id="n-read">1. Reading the figures</h3>
 <ul>
-<li><strong>Analysis 1</strong> is a sanity check on the data itself, e.g. it would show a double
+<li><strong>Analysis 02</strong> is a sanity check on the data itself, e.g. it would show a double
 potential-temperature conversion.</li>
 <li><strong>ECCO anomaly term vs total misfit:</strong> where the anomaly term is much lower than the total misfit, most
 of the misfit is a steady offset at that location (bias) rather than variation over time; ECCO counts that offset in its
 mean term. The anomaly term can exceed the total misfit in individual months where the anomaly runs against the long-term
 bias.</li>
-<li><strong>Analyses 2 and 9:</strong> a level with large cost means persistent disagreement there, from the
+<li><strong>Analyses 03 and 05:</strong> a level with large cost means persistent disagreement there, from the
 ocean or from data problems. With <code>true</code> weights, values near 1 match the assumed errors &sigma;;
 values well above 1 suggest &sigma; is too small at those depths (or bad data).</li>
-<li><strong>Analysis 3 vs 4:</strong> 3 is per datum, so it tracks fit quality; 4 is a sum, so it also rises
-and falls with the number of observations (top panel of 4).</li>
-<li><strong>Analysis 5 is dominated by the upper ocean.</strong> The vertical sum counts every depth level equally,
+<li><strong>Analysis 07 vs 08:</strong> 07 is per datum, so it tracks fit quality; 08 is a sum, so it also rises
+and falls with the number of observations (top panel of 08).</li>
+<li><strong>Analysis 09 is dominated by the upper ocean.</strong> The vertical sum counts every depth level equally,
 and the 97 levels are 2&ndash;5&nbsp;m apart near the surface (23 levels in the top 100&nbsp;m) but 200&nbsp;m apart
-below 2000&nbsp;m (6 levels in 2000&ndash;3000&nbsp;m). The thickness-weighted version (second analysis&nbsp;5
+below 2000&nbsp;m (6 levels in 2000&ndash;3000&nbsp;m). The thickness-weighted version (second analysis&nbsp;09
 figure) gives each level its layer thickness instead, so a 200&nbsp;m deep layer counts about 70 times a 3&nbsp;m
 surface layer.</li>
-<li><strong>Analysis 11 (supplemental)</strong> splits the data by year. Data from after the climatology&rsquo;s
+<li><strong>Analysis 13</strong> splits the data by year. Data from after the climatology&rsquo;s
 years (WOA23 1991&ndash;2020) can&rsquo;t have been used to build it, so a much lower vs_clim cost for the older data
 than for the newer would suggest the climatology fits partly because it contains those data. Other causes of a
 difference between periods: real change in the ocean, and a different mix of instruments and regions (compare the
 count panel).</li>
 <li><strong>Use the count panels.</strong> A high mean cost at a depth with few data (right-hand panels) can
 come from one region.</li>
-<li><strong>Analysis 5 vs 6:</strong> 5 is high where there is a lot of data or poor fit; 6 removes the
-data-count effect. A region high in 6 but not in 5 has few, poorly fit observations.</li>
-<li><strong>Analysis 7</strong> shows whether misfit is concentrated in latitude bands (fronts, ice edges)
+<li><strong>Analysis 09 vs 10:</strong> 09 is high where there is a lot of data or poor fit; 10 removes the
+data-count effect. A region high in 10 but not in 09 has few, poorly fit observations.</li>
+<li><strong>Analysis 11</strong> shows whether misfit is concentrated in latitude bands (fronts, ice edges)
 or depths.</li>
-<li><strong>Analysis 8:</strong> most data should lie well left of the QC line; a heavy right tail or a
+<li><strong>Analysis 12:</strong> most data should lie well left of the QC line; a heavy right tail or a
 second peak suggests outliers.</li>
 </ul>
 
@@ -478,7 +506,7 @@ second peak suggests outliers.</li>
 2200&nbsp;m are all in the Mediterranean (13 values, 2200&ndash;2800&nbsp;m, T&nbsp;&asymp;&nbsp;12.9&ndash;13.9&nbsp;&deg;C),
 where the deep water stays near 13&nbsp;&deg;C to the bottom. Between 2000 and 2200&nbsp;m, 27 of 187 values
 are Mediterranean. These are valid observations (the 7 values near 2400&nbsp;m were within 0.01&ndash;0.31&nbsp;&deg;C of local
-climatology in an earlier check), but at those depths the XBT &ldquo;global&rdquo; mean in analysis 1 is a Mediterranean mean.</p>
+climatology in an earlier check), but at those depths the XBT &ldquo;global&rdquo; mean in analysis 02 is a Mediterranean mean.</p>
 
 <p><strong>XBT values at exactly 3000&nbsp;m (KI-21).</strong> 10 weighted XBT T values at exactly
 3000&nbsp;m, in 12 casts from two ships (1994&ndash;95, south of Tasmania and south of Japan). In WOD these
@@ -554,24 +582,24 @@ above 0. On the same casts, 99.4% of our flags agree with v4r6&rsquo;s. This app
 
 <h3 id="n-err">4. Errata and known limitations</h3>
 <ul>
-<li><strong>Decision (2026-10-29): the core analyses use each obs class&rsquo;s own bin means for the split.</strong>
-Analysis&nbsp;2 shows the split&rsquo;s two terms, anomaly and mean, as the team asked; with each class&rsquo;s own
+<li><strong>Decision (2026-10-29): the analyses use each obs class&rsquo;s own bin means for the split.</strong>
+Analysis&nbsp;03 shows the split&rsquo;s two terms, anomaly and mean, as the team asked; with each class&rsquo;s own
 bin means both terms stay per class, which fits the specification&rsquo;s per-class rule.
 <code>cost_profiles.F</code> instead pools the bin means over all obs classes; that version is kept as
-supplemental analysis&nbsp;12 (anomaly term) and under Metadata (mean term, all classes together).
-<em>To switch the core analyses to the Fortran (pooled) version:</em> <code>ecco-insitu profile-analyze --split pooled</code>
+analysis&nbsp;14 (anomaly term) and under Metadata (mean term, all classes together).
+<em>To switch the analyses to the Fortran (pooled) version:</em> <code>ecco-insitu profile-analyze --split pooled</code>
 (or <code>CORE_SPLIT = 'pooled'</code> in <code>diagnostics/profile_analyses/compute.py</code>), then
 <code>profile-report</code>; a replot is enough, no recomputing. With pooled means the per-class mean-term line
-is left out of analysis&nbsp;2. See also HANDOFF.md.</li>
-<li><strong>The pooled (Fortran) split</strong> (since 2026-10-28; core analyses until 2026-10-29, now
-supplemental analysis&nbsp;12) removes one mean per (geodesic bin, depth) over all obs classes pooled, as ECCO
+is left out of analysis&nbsp;03. See also HANDOFF.md.</li>
+<li><strong>The pooled (Fortran) split</strong> (since 2026-10-28; the main version until 2026-10-29, now
+analysis&nbsp;14) removes one mean per (geodesic bin, depth) over all obs classes pooled, as ECCO
 v4r6&rsquo;s <code>cost_profiles.F</code>, with the mean term under Metadata. Checked: for run 20261027 (all seven obs classes, vs V4r6), the
 anomaly cost summed over classes, its data count, the mean term and its number of terms all equal
 <code>ecco-insitu model-cost</code>&rsquo;s on the same files (T: 2.87925&times;10&#8311; over 245,226,456 data;
 mean term 1.96488&times;10&#8309; over 589,586 terms). <code>model-cost</code> reproduces the team&rsquo;s v4r6 cost
 bars; neither is yet checked against a model run&rsquo;s own cost output. Because the pooled mean depends on
 which classes are included, a report made with <code>--sources</code> has a different pooled split.</li>
-<li><strong>Decision (2026-10-29): depth bands for the map images of analyses 5 and 6</strong>, not all 97
+<li><strong>Decision (2026-10-29): depth bands for the map images of analyses 09 and 10</strong>, not all 97
 levels: 0&ndash;50, 50&ndash;100, 100&ndash;250, 250&ndash;500, 500&ndash;1000, 1000&ndash;2000, 2000&ndash;4000&nbsp;m and deeper,
 plus all depths (<code>MAP_DEPTH_BANDS</code> in <code>compute.py</code>; changing them needs a re-analysis).
 <strong>Since 2026-10-30 the Cost map explorer</strong> (top right) draws the maps in the browser for any single level,
@@ -589,7 +617,7 @@ state estimate is fit over), so a per-period mean term would not be ECCO&rsquo;s
 years it reproduces the saved per-bin bias to 1&times;10<sup>&minus;6</sup>&nbsp;&deg;C.</li>
 <li><strong>Cost map explorer: precision.</strong> Values are stored to 3 significant digits (16-bit floats); values below
 about 6&times;10<sup>&minus;5</sup> lose precision, but they are zero on every color scale. Checked: the explorer&rsquo;s
-data reproduce analysis&nbsp;2 at the levels tested.</li>
+data reproduce analysis&nbsp;03 at the levels tested.</li>
 <li><strong>In situ data viewer</strong> (top right, since 2026-11-02): the observations themselves, not costs. A web
 copy of the team&rsquo;s original geodesic-binning app: T and S anomalies (observation minus climatology) per
 geodesic bin, at any depth level and any range of years; zoomed in, one cell per profile with its true location.
@@ -601,7 +629,7 @@ its &larr;&nbsp;report button comes back; its own Guide lists every difference f
 climatology is missing are left out of all costs here, while ECCO keeps them in the model cost
 (none in these runs).</li>
 <li><strong>Split vs climatology</strong> is our extension; ECCO splits only the model&ndash;data cost.</li>
-<li><strong>Analysis 4:</strong> the specification asks for total cost through time &ldquo;after all factors
+<li><strong>Analysis 08:</strong> the specification asks for total cost through time &ldquo;after all factors
 removed&rdquo;; that is the <code>true</code> line. The <code>final</code> and <code>nosf</code> lines are
 shown too.</li>
 <li><strong>The model costs are approximate:</strong> V<sub>estim</sub> comes from monthly means, so sub-monthly
@@ -612,7 +640,7 @@ the histogram text said 2 means 100&sigma; (it means 10&sigma;); the WOD-flags n
 good (0 means accepted) and listed Argo and MEOP among the WOD classes (they aren&rsquo;t);
 the split was described as mirroring <code>cost_profiles.F</code> (until 2026-10-28 it used each obs
 class&rsquo;s own mean, now <code>split_own</code>, and left out the mean term); and the map bins with no data were drawn as zero cost (now blank).</li>
-<li><strong>Analysis 1 changed on 2026-10-28.</strong> It used to average only the data that had a reference
+<li><strong>Analysis 02 changed on 2026-10-28.</strong> It used to average only the data that had a reference
 value for the selected cost type (the same data as the costs), so it differed between the cost-type tabs:
 under vs V4r6 it left out every datum with no model value. Measured on run 20261027_142247:
 CTD 14% fewer data under vs V4r6 (mean T differed by up to 0.64&nbsp;&deg;C, at 40&nbsp;m), gliders 4% (0.13&nbsp;&deg;C),
@@ -620,7 +648,7 @@ XBT 3% (0.17&nbsp;&deg;C, at 2200&nbsp;m), Argo 1% (0.02&nbsp;&deg;C). It now av
 weight&nbsp;&gt;&nbsp;0 and is the same in every tab. The old version shows the observations behind each cost
 type&rsquo;s costs, so it may be worth having again. <em>To revert:</em> in
 <code>diagnostics/profile_analyses/compute.py</code>, <code>_accumulate_file</code>, accumulate the
-<code>a01_*</code> sums with the cost mask <code>ok</code> instead of <code>obs</code>, and drop analysis&nbsp;01 from
+<code>a02_*</code> sums with the cost mask <code>ok</code> instead of <code>obs</code>, and drop analysis&nbsp;02 from
 <code>NO_COST</code> in <code>report.py</code>.</li>
 </ul>
 {_split_comparison_html(metas)}
@@ -686,8 +714,6 @@ body {
 .tab.active { background: var(--accent); color: white; border-color: var(--accent); }
 .tab[disabled] { opacity: 0.3; cursor: default; }
 .tab.na { opacity: 0.35; pointer-events: none; }
-.sup-label { margin-left: 1.2em; min-width: 0; }
-.tab.sup-tab { border-style: dashed; }
 .excl-line { background: #fdecea; border-left: 4px solid #c0392b; padding: 0.3em 0.7em; margin: 0 0 0.6em; font-size: 0.85em; color: #4a1410; }
 .excl-note { background: #fdecea; border: 2px solid #c0392b; border-left-width: 6px; border-radius: 4px; padding: 0.6em 0.9em;
   margin: 0.6em 0 1em; line-height: 1.5; color: #4a1410; font-size: 0.95em; }
@@ -700,11 +726,15 @@ body {
 #nav.folded #foldsum { display: inline; }
 /* the analysis buttons' short names, slanted up and to the right like a plot's tick labels */
 #an-row { padding-top: 3.6em; }
+.an-group { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.25em; padding: 0 0.6em;
+  border-left: 1px solid #ddd; }
+.an-group:first-of-type { border-left: none; padding-left: 0; }
+.an-btns { display: flex; gap: 0.3em; }
+.an-group-name { white-space: nowrap; font-size: 0.7em; color: #889; text-transform: uppercase; letter-spacing: 0.03em; }
 .an-wrap { position: relative; display: inline-block; }
 .an-name { position: absolute; left: 55%; bottom: 100%; margin-bottom: 0.2em; transform-origin: 0 100%;
   transform: rotate(-28deg); white-space: nowrap; font-size: 0.74em; color: #567; pointer-events: none; }
 .an-wrap:has(.an-tab.active) .an-name { color: var(--accent); font-weight: 600; }
-.an-wrap:has(.sup-tab) .an-name { color: #889; }
 img.zoomable { cursor: zoom-in; }
 #zoom { position: fixed; inset: 0; background: rgba(255,255,255,0.97); z-index: 50; overflow: auto;
         display: flex; align-items: flex-start; justify-content: center; cursor: zoom-out; padding: 1em; }
@@ -787,7 +817,7 @@ def _make_site(html, out_dir):
     def _replace(m):
         path = Path(m.group(1))
         # derive a flat descriptive name from the path structure:
-        # .../CTD_WOD/figures/vs_clim/01_mean_T_S_depth.png
+        # .../CTD_WOD/figures/vs_clim/02_mean_T_S_depth.png
         #  -> CTD_WOD_vs_clim_01_mean_T_S_depth.png
         parts = path.parts
         try:
@@ -1042,17 +1072,17 @@ def _build_interactive_html(data, metas, title, bin_viewer=None):
         for ct in all_cost_types
     )
     def _an_tab(an):
-        sup = an in SUPPLEMENTAL
         short = _ANALYSIS_SHORT.get(an, '')
         return (f'<span class="an-wrap"><span class="an-name" aria-hidden="true">{_html.escape(short)}</span>'
-                f'<button class="tab an-tab{" sup-tab" if sup else ""}" data-an="{an}"'
+                f'<button class="tab an-tab" data-an="{an}"'
                 f' title="{_html.escape(_ANALYSIS_TITLES.get(an, an))}">{an}</button></span>')
-    core = [an for an in all_analyses if an not in SUPPLEMENTAL]
-    sup = [an for an in all_analyses if an in SUPPLEMENTAL]
-    an_tabs = ''.join(_an_tab(an) for an in core)
-    if sup:
-        an_tabs += ('<span class="row-label sup-label">Supplemental</span>'
-                    + ''.join(_an_tab(an) for an in sup))
+    # one group of buttons per ANALYSIS_GROUPS entry, its name below; analyses in no group go last
+    grouped = [(g, [an for an in ans if an in all_analyses]) for g, ans in ANALYSIS_GROUPS]
+    rest = [an for an in all_analyses if not any(an in ans for _, ans in grouped)]
+    an_tabs = ''.join(
+        f'<span class="an-group"><span class="an-btns">{"".join(_an_tab(an) for an in ans)}</span>'
+        f'<span class="an-group-name">{_html.escape(g)}</span></span>'
+        for g, ans in grouped + ([('', rest)] if rest else []) if ans)
 
     js = f"""
 const SOURCES = {json.dumps(sources)};
@@ -1060,9 +1090,9 @@ const COST_TYPES = {json.dumps(all_cost_types)};
 const ANALYSES = {json.dumps(all_analyses)};
 const DESCS = {json.dumps(desc_data)};
 const EXISTS = {json.dumps(exists)};
-const NO_COST = ['01', '13'];   // observations only: the same for every cost type
-const BAND_ANALYSES = ['05', '06'];
-const PART_ANALYSES = ['06', '07'];
+const NO_COST = ['02', '01'];   // observations only: the same for every cost type
+const BAND_ANALYSES = ['09', '10'];
+const PART_ANALYSES = ['10', '11'];
 
 let curSource = SOURCES[0], curCost = COST_TYPES.find(c => c !== 'vs_clim' && !c.startsWith('compare_')) || COST_TYPES[0],   // default: the (first) model
     curAn = null, curBand = 'all', curPart = 'unsplit';
@@ -1098,7 +1128,7 @@ var render = function () {{
   }});
   document.getElementById('cost-note').textContent =
     noCost ? 'not used: analysis ' + curAn + ' shows observed values only (no cost)'
-    : curCost.startsWith('compare_') ? 'the analyses where a comparison makes sense (02, 03, 06, 07, 09, 10); the others are grayed out' : '';
+    : curCost.startsWith('compare_') ? 'the analyses where a comparison makes sense (03, 05, 06, 07, 10, 11); the others are grayed out' : '';
   // analysis tabs
   document.querySelectorAll('.an-tab').forEach(t => {{
     const ok = exists(curSource, curCost, t.dataset.an);
@@ -1112,17 +1142,17 @@ var render = function () {{
   const part = usePart && curPart !== 'unsplit' ? '-' + curPart : '';
   const bandRow = document.getElementById('band-row');
   const useBand = BAND_ANALYSES.includes(curAn) && !part;
-  document.getElementById('part-note').textContent = (usePart && part && curAn === '06')
+  document.getElementById('part-note').textContent = (usePart && part && curAn === '10')
     ? 'all depths only here; other depths, cost parts and periods: Cost map explorer (top right)' : '';
   if (bandRow) bandRow.style.display = useBand ? '' : 'none';
   document.querySelectorAll('.band-tab').forEach(t =>
     t.classList.toggle('active', t.dataset.band === curBand));
   // figure panel
   document.getElementById('map-hint').style.display =
-    (HAS_EXPLORER && ['05', '06', '07'].includes(curAn)) ? '' : 'none';
+    (HAS_EXPLORER && ['09', '10', '11'].includes(curAn)) ? '' : 'none';
   document.getElementById('map-hint-link').href = 'viewer.html?src=' + encodeURIComponent(curSource) +
     '&ct=' + encodeURIComponent(curCost) + (PART_ANALYSES.includes(curAn) && curPart ? '&part=' + curPart : '');   // the explorer opens on the mean term otherwise
-  document.getElementById('peak-hint').style.display = (HAS_EXPLORER && curAn === '02') ? '' : 'none';
+  document.getElementById('peak-hint').style.display = (HAS_EXPLORER && curAn === '03') ? '' : 'none';
   updatePeakLink();
   // both header buttons open on the class shown here
   document.getElementById('map-explorer').href = 'viewer.html?src=' + encodeURIComponent(curSource) +
@@ -1235,7 +1265,7 @@ document.getElementById('close-notes').addEventListener('click', () => showNotes
 
 // the in situ data viewer (bin viewer), if the report was built with --bin-viewer
 const BIN_VIEWER = BIN_VIEWER_URL;
-// analysis 02: the "investigate a peak" link into the explorer
+// analysis 03: the "investigate a peak" link into the explorer
 function updatePeakLink() {{
   const g = id => document.getElementById(id).value;
   document.getElementById('peak-link').href = 'viewer.html?src=' + encodeURIComponent(curSource) + '&ct=' + encodeURIComponent(curCost) +

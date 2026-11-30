@@ -13,7 +13,7 @@ those two, and `profiles_cost_final` adds them to the total). The **total misfit
 data keys and links) is shown for comparison and is not part of ECCO's fit. V5r1's settings are not known; assumed the
 same. The figures, explorer, guide and chatbot use these names, ECCO's terms first; the explorer opens on the mean term.
 
-**Analysis 02 on one denominator (since 2026-11-20):** every line is per datum of the level, divided by its number of
+**Analysis 03 on one denominator (since 2026-11-20):** every line is per datum of the level, divided by its number of
 data |D_k|: the ECCO anomaly term Σ_j J^a_j / |D_k|, the ECCO mean term Σ_B J^m_B / |D_k| (before: the mean over bin
 sets, larger by the mean number of data per bin set), their sum **ECCO cost** (a new line, so the lines add up), and the
 total misfit Σ_j J_j / |D_k| dashed for comparison (`mean_term_per_datum` in `compute.py`; computed from the saved
@@ -22,12 +22,12 @@ is 1.0 % at 100 m, 1.3 % at 1000 m, 6.6 % at 2000 m and 49.8 % at 2400 m, as in 
 explorer's mean-term map stays per bin and level, which is the right scale for comparing bins.
 
 **Everything on one footing (since 2026-11-20, evening; revert: git tag `before-consistent-mean-term-2026-11-20`):**
-analysis 02's three ECCO lines divide by the level's split data (in a bin set), so anomaly + mean = ECCO cost exactly
-(checked to 2e-16); the total misfit stays over all data (incl. ~1.4×10⁴ of 4.4×10⁸ without a bin). Analysis 07: every
+analysis 03's three ECCO lines divide by the level's split data (in a bin set), so anomaly + mean = ECCO cost exactly
+(checked to 2e-16); the total misfit stays over all data (incl. ~1.4×10⁴ of 4.4×10⁸ without a bin). Analysis 11: every
 part per datum of (5° band, level), data and mean term both in their bin center's band, one color scale (per-(bin,
 level) counts from the saved viewer sums, `_binlev` in `compute.py`). The explorer's depth profile, region table and
-top-bins table: the mean term per datum, Σ_B J^m_B / Σ_B n_B (equals analysis 02 over all bins). Analysis 08's legend
-counts the data outside 10⁻⁴–10⁵ or 0. Analysis 11 and the comparison tab state which offsets/data they use. The
+top-bins table: the mean term per datum, Σ_B J^m_B / Σ_B n_B (equals analysis 03 over all bins). Analysis 12's legend
+counts the data outside 10⁻⁴–10⁵ or 0. Analysis 13 and the comparison tab state which offsets/data they use. The
 math: Section 8 and Appendix B of the cost chapter (`~/ecco/yip/docs_exports/cost_terms/`).
 
 ## 1. From a chain run to a published report
@@ -54,7 +54,7 @@ ecco-insitu publish-reports docs/reports/<report name> --bin-viewer-folder ~/ecc
 ```
 
 A full re-analysis (step 2) is needed only when a calculation changes. Everything else (titles, legends,
-colors, layout, which split the core figures use) is a replot (2b) plus steps 3–4.
+colors, layout, which split the figures use) is a replot (2b) plus steps 3–4.
 
 Where things are on this machine (2026-10-30):
 
@@ -77,7 +77,7 @@ T and S:
   - **anomaly term**, per point: w·((V − V̄) − (V_ref − V̄_ref))²;
   - **mean term**, per bin and level: w̄·(V̄ − V̄_ref)², w̄ = 1/max(s/n, s/9), s = mean(1/w), n = points.
 - The split is computed twice: with each class's **own** bin means, and with bin means **pooled** over all
-  classes (what `cost_profiles.F` does). Which one the core figures show is a setting (section 3).
+  classes (what `cost_profiles.F` does). Which one the figures show is a setting (section 3).
 - Everything is saved in one NetCDF per class and cost type (`analysis_<class>_<run>_<cost type>.nc`),
   including the bin means, the mean term per (bin, level), cost per bin and depth band, and, for the map
   explorer, the cost per datum and the signed misfit summed per non-empty (year, bin, level), stored
@@ -89,9 +89,25 @@ on synthetic data. Not yet checked against a model run's own cost output.
 
 ## 3. The report and the choices made
 
-The report page (`index.html`): tabs for obs class, cost type, and analysis (01–10 the team's core list;
-11 and 12 supplemental), with extra rows where they apply (**Cost**: ECCO mean term / ECCO anomaly term / total misfit for 06
-and 07; **Depth**: standard depth bands for 05 and 06). Figures share axis and color ranges across cost
+The report page (`index.html`): tabs for obs class, cost type, and analysis, with extra rows where they apply
+(**Cost**: ECCO mean term / ECCO anomaly term / total misfit for 10 and 11; **Depth**: standard depth bands for 09 and
+10). The analyses, in six groups (named under the buttons; `ANALYSIS_GROUPS` in `report.py`; numbered in this order
+since 2026-11-30, with the same numbers in the figure file names, the NetCDF variable prefixes `a01`…`a14`, the
+report's `?an=` links, the guide, the questions page and the chatbot):
+
+| group | analyses |
+|---|---|
+| the data | 01 observations per month and depth band; 02 global mean T and S vs depth |
+| cost vs depth | 03 cost per datum vs depth (ECCO's two terms, ECCO cost, total misfit); 04 the ECCO mean term per bin set M_k and the offsets b_B (mean and mean absolute, in °C or psu); 05 cost per datum in σ units (true weights: ECCO anomaly term, total misfit); 06 depth ranges |
+| cost vs time | 07 cost per datum per month; 08 total cost per month |
+| cost in space | 09 map (sum); 10 map (per datum); 11 zonal mean vs depth |
+| distribution | 12 histogram of the cost per datum |
+| checks and variants | 13 inside vs after the climatology's years; 14 own vs pooled bin means |
+
+Analysis 04 (since 2026-11-30): M_k = (1/|B_k|) Σ_B J^m_B, the mean over the level's bin sets, which is analysis 03's
+per-datum mean term times n̄_k = |D_k|/|B_k| (checked exactly, PFL T vs V4r6). Analysis 03 answers how much the
+offsets weigh in ECCO's cost; analysis 04 how biased a typical bin is. The offsets are drawn as ref − obs, the
+misfit's sign on the rest of the site (saved as `bias_own_<V>` = obs − ref). Levels with < 30 bin sets are not drawn. Figures share axis and color ranges across cost
 types, and have the same layout in every class. Click a figure to see it full width. The side panel has
 the description and Terminology. Top right, from left: **Guide** (`guide.html`, the user manual: every page, and how the attribution tools work, with the formulas; written from `diagnostics/profile_analyses/guide.py`), **Notes & errata** (outlined button: interpretation,
 data notes, open decisions and corrections), **Cost map explorer** (the interactive cost maps, below) and
@@ -104,12 +120,12 @@ Choices made, all reversible:
 
 | Choice | What we did | To change |
 |---|---|---|
-| Split in the core figures (2026-10-29) | each class's **own** bin means, so both terms are per class (the team's per-class rule); the pooled `cost_profiles.F` version is analysis 12 and, for the mean term, in Metadata | `ecco-insitu profile-analyze --replot --split pooled --out <dir>` (or `CORE_SPLIT` in `compute.py`); no re-analysis |
+| Split in the figures (2026-10-29) | each class's **own** bin means, so both terms are per class (the team's per-class rule); the pooled `cost_profiles.F` version is analysis 14 and, for the mean term, in Metadata | `ecco-insitu profile-analyze --replot --split pooled --out <dir>` (or `CORE_SPLIT` in `compute.py`); no re-analysis |
 | Depth bands for the map images (2026-10-29) | 0–50, 50–100, 100–250, 250–500, 500–1000, 1000–2000, 2000–4000 m and deeper, plus all depths | `MAP_DEPTH_BANDS` in `compute.py` (re-analysis) |
 | Map explorer time resolution (2026-10-31) | 1-year blocks, 1992–2026 (was 5-year until 2026-10-31); stored sparsely | `VIEWER_YEAR0`, `VIEWER_BLOCK_YEARS`, `VIEWER_N_BLOCKS` in `compute.py` (re-analysis) |
 | Mean-bias diagnostic (2026-10-31) | signed misfit per bin, any years; shown separately from the costs | `_add_viewer` in `compute.py`, `viewer.html` |
 | Flagged spikes (2026-10-30) | a level whose mean cost per datum (true; total misfit or ECCO anomaly term; ≥ 30 points) is > 0.5 and ≥ 1.4× the median of the levels 300–1000 m above and below | `_spikes` in `viewer.py` (rebuild the site only) |
-| Analysis 1 (2026-10-28) | every weighted observation, the same in every cost-type tab | see Notes & errata in the report for the old behavior and how to revert |
+| Analysis 02 (2026-10-28) | every weighted observation, the same in every cost-type tab | see Notes & errata in the report for the old behavior and how to revert |
 
 ## 4. The cost map explorer
 
@@ -138,7 +154,7 @@ How it works: `profile-report --site` writes `viewer/`:
 
 The browser downloads one class's file when it is first selected (sizes in section 4 of the HANDOFF /
 the build output: a few hundred kB for small classes, tens of MB for Argo). **Checked:** decoding the
-files reproduces analysis 02's mean cost per datum at the levels tested.
+files reproduces analysis 03's mean cost per datum at the levels tested.
 
 The explorer needs a web server (GitHub Pages, or `python -m http.server` in `docs/reports/` for a local
 look); opening `viewer.html` straight from the disk doesn't work, because browsers block file downloads
@@ -146,7 +162,7 @@ from `file://` pages.
 
 
 **Below the maps (since 2026-11-02):** a *depth profile* of the current selection (each level's mean over
-bins, as analysis 02) with a **same bins at every depth** option (only bins with data at every level of a
+bins, as analysis 03) with a **same bins at every depth** option (only bins with data at every level of a
 chosen range, so sampling changes don't masquerade as signal), and a **clicked bin** panel (click a bin:
 per-level costs, mean term, obs − reference, a per-year chart, and a link that opens the in situ data viewer
 zoomed in on that bin at the same class, reference, depth and years). Attribution example:

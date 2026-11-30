@@ -181,10 +181,10 @@ single year, log scale, regions)"><button class="tab" data-m="simple">simple</bu
 <div id="status"></div>
 </div>
 <details id="peaktool" class="tool"><summary><b>Optional: depth profile and peak attribution</b>
-  <span class="dnote">&mdash; not needed for the maps. Open to see the selection&rsquo;s cost against depth (as analysis&nbsp;02), choose a
+  <span class="dnote">&mdash; not needed for the maps. Open to see the selection&rsquo;s cost against depth (as analysis&nbsp;03), choose a
   depth range around a bump, and find where it comes from (<a href="guide.html#attribution">how it works</a>).</span></summary>
   <div id="toolrow">
-  <div id="prof" class="panel"><div class="ptitle">Depth profile of the selection <span class="dnote" id="profnote">(as analysis 02)</span></div>
+  <div id="prof" class="panel"><div class="ptitle">Depth profile of the selection <span class="dnote" id="profnote">(as analysis 03)</span></div>
     <div class="rangebox"><b>Depth range</b> (the shaded band on the plot): from <select id="sb0"></select> to <select id="sb1"></select>
       <div class="dnote">Set it with the menus, or on the plot: drag the band's top or bottom edge (the handles), drag inside it to move it,
         or drag across an empty part of the plot to draw a new one. Nothing happens until you use it:</div>
@@ -419,7 +419,7 @@ async function yearData(src, ct) {      // year-by-year data: only the pieces co
   }
   return out;
 }
-// ---------- the depth profile of the current selection (as analysis 02), optionally over the same bins ----------
+// ---------- the depth profile of the current selection (as analysis 03), optionally over the same bins ----------
 // Each level: mean over bins of the bin's value (unsplit / anomaly / bias: data-weighted over the bin's data;
 // mean term: per bin, as the report's 02). "Same bins": only bins with data at every level from sb0 to sb1.
 function levelBinValues(d, yd) {          // Map level -> {bin -> [sum, weight]} for the current part and years
@@ -427,7 +427,7 @@ function levelBinValues(d, yd) {          // Map level -> {bin -> [sum, weight]}
   const add = (lev, bin, x, w) => { let m = out.get(lev); if (!m) out.set(lev, m = new Map()); const e = m.get(bin); if (e) { e[0] += x * w; e[1] += w; } else m.set(bin, [x * w, w]); };
   if (S.part === 'mean') {
     // [J_m(B), n_B]: the bin set's mean term and its data (all years; the data the anomaly term uses), so a sum of
-    // e[0] over bins divided by a sum of e[1] is the mean term per datum, as analysis 02
+    // e[0] over bins divided by a sum of e[1] is the mean term per datum, as analysis 03
     const nb = new Map(), cc = d[S.V];
     for (let i = 0; i < cc.bin.length; i++) if (Number.isFinite(cc.ma[i])) nb.set(cc.lev[i] * 65536 + cc.bin[i], (nb.get(cc.lev[i] * 65536 + cc.bin[i]) || 0) + cc.n[i]);
     const m = d[S.V].mt;
@@ -475,7 +475,7 @@ function regionByName(nm) {             // Set of bin ids: a common ocean region
   return R_;
 }
 
-// How a level's value is formed from its bins, as analysis 02: the mean term is one value per bin, so bins count
+// How a level's value is formed from its bins, as analysis 03: the mean term is one value per bin, so bins count
 // equally; costs and the bias are per datum, so a level's value is the data-weighted mean (sum over bins of the
 // bin's summed value / total data) = cost per datum; the count is the total number of data. A bin's
 // contribution is its part of that: its summed cost (or its mean term), so contributions add up over bins.
@@ -585,8 +585,8 @@ function drawProfile() {
   leg.forEach(([t, col], i) => { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(W - R - lw, ly + 6 + 15 * i); g.lineTo(W - R - lw + 18, ly + 6 + 15 * i); g.stroke();
     g.fillStyle = '#333'; g.textBaseline = 'middle'; g.fillText(t, W - R - lw + 22, ly + 6 + 15 * i); });
   document.getElementById('profnote').textContent = S.part === 'count' ? '(each level: the number of data)'
-    : perBin() ? "(each level: the bins' summed mean term over their data, i.e. per datum, as analysis 02)"
-    : '(each level: the mean over all data, i.e. per datum, as analysis 02)';
+    : perBin() ? "(each level: the bins' summed mean term over their data, i.e. per datum, as analysis 03)"
+    : '(each level: the mean over all data, i.e. per datum, as analysis 03)';
   document.getElementById('sbnote').textContent = S.same ? `${PROF.nkeep} bins have data at every level from ${z[k0]} to ${z[k1]} m` : '';
 }
 
@@ -907,7 +907,7 @@ async function drawRegion(d) {
   if (CMP() && S.part !== 'count') h += `<span class="dnote">${cmpNote(true)}</span>`;
   document.getElementById('regsum').innerHTML = h;
   // the region's top bins (a comparison: the largest differences either way)
-  const binVal = ([, [sv, , nl, wt]]) => S.part === 'count' ? sv : sv / wt;   // per datum for every part (the mean term too, as analysis 02)
+  const binVal = ([, [sv, , nl, wt]]) => S.part === 'count' ? sv : sv / wt;   // per datum for every part (the mean term too, as analysis 03)
   const top = [...per].filter(([b]) => REGION.has(b)).sort((a, b) => CMP() ? Math.abs(binVal(b)) - Math.abs(binVal(a)) : b[1][0] - a[1][0]).slice(0, 10);
   let t = `<table><tr><th>bin</th><th>center</th><th>data</th><th>${S.part === 'count' ? 'data' : what + ' per datum'}</th>${additive ? '<th>share of all</th>' : ''}</tr>`;
   for (const [b, [sv, pts, nl, wt]] of top) { const lo = INDEX.bin_center ? INDEX.bin_center[2 * (b - 1)] : NaN, la = INDEX.bin_center ? INDEX.bin_center[2 * (b - 1) + 1] : NaN;
@@ -1289,7 +1289,7 @@ async function render() {
      S.part === 'sig' ? 'Each bin: mean of &sigma;, the assumed error of the observations (true weights 1/&sigma;&sup2;), over its data in the selected levels and years, in ' +
        (S.V === 'T' ? '&deg;C' : 'psu') + '. The errors the costs are measured against. ' :
      S.part === 'mean' ? 'ECCO mean term: w&#772;&middot;(V&#772;&minus;V&#772;<sub>ref</sub>)&sup2; per bin and level (own bin means, all years), averaged over the selected levels. ' +
-       'Per bin and level here, to compare bins (analysis 02 shows it per datum of each level, so it adds to the anomaly term). ' :
+       'Per bin and level here, to compare bins (analysis 03 shows it per datum of each level, so it adds to the anomaly term). ' :
      S.part === 'anomaly' ? 'ECCO anomaly term: each bin, mean over its data in the selected levels and years of (&Delta;V/&sigma;)&sup2; with the bin&rsquo;s long-term offset removed. ' :
      'Total misfit (not in ECCO&rsquo;s cost): each bin, mean of (&Delta;V/&sigma;)&sup2; over its data in the selected levels and years, offset included. ') +
     'ECCO&rsquo;s cost is the mean term plus the anomaly term (V4r6&rsquo;s published settings); the total misfit is shown for comparison. ' +

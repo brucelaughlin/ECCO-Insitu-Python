@@ -24,13 +24,13 @@ class FakeAnalysis:
 def test_answer_runs_tools_and_adds_notice(monkeypatch):
     seen = []
     monkeypatch.setattr(tools, 'call', lambda A, name, args: (seen.append(name), ({'obs_classes': A.sources},
-                        [{'page': 'report', 'params': {'an': '02'}, 'caption': 'x'}]))[1])
+                        [{'page': 'report', 'params': {'an': '03'}, 'caption': 'x'}]))[1])
     m = FakeModel()
     out = server.answer(FakeAnalysis(), m, 'what classes are there?', {'page': 'report', 'src': 'PFL'})
     assert seen == ['list_contents']
     assert out['answer'] == 'There are 2 classes.'
     assert out['notice'] == server.AI_NOTICE
-    assert out['views'] == [{'page': 'report', 'params': {'an': '02'}, 'caption': 'x'}]
+    assert out['views'] == [{'page': 'report', 'params': {'an': '03'}, 'caption': 'x'}]
     assert m.calls[1][-1]['role'] == 'tool'                       # the tool's result went back to the model
     assert '"src": "PFL"' in m.calls[0][0]['content']            # the page's view is in the instructions
 

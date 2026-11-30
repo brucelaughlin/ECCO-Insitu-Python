@@ -14,7 +14,7 @@ SECTIONS = [
 links to all of them (the page you are on is filled in), so any page is one click from any other.</p>
 <table class="g">
 <tr><th>Page</th><th>What it shows</th><th>Use it to</th></tr>
-<tr><td><b>Analyses</b> (the first page)</td><td>Fixed figures of the analyses (01&ndash;10 core, 11&ndash;13 supplemental) for each
+<tr><td><b>Analyses</b> (the first page)</td><td>Fixed figures of the analyses (01&ndash;14, in six groups: the data, cost vs depth, cost vs time, cost in space, the distribution, checks and variants) for each
   obs class and cost type</td><td>see the overall picture: where and at what depths the observations disagree with the
   climatology or the model</td></tr>
 <tr><td><b>Cost map explorer</b></td><td>The same costs drawn live: maps for any depth, years and cost part; the depth profile;
@@ -25,7 +25,7 @@ links to all of them (the page you are on is filled in), so any page is one clic
 <p><b>Not sure where to start?</b> The <a href="questions.html">What do you want to know?</a> page lists common questions; each opens a page
 already set up to answer it. <b>Every view is a link:</b> the address of the explorer and of the data viewer holds all their settings
 (use &ldquo;copy link&rdquo;), so you can bookmark a view or send it to someone.</p>
-<p>A typical path: a bump in an analysis&nbsp;02 curve &rarr; &ldquo;investigate&rdquo; (below the figure) &rarr; the explorer finds the peak,
+<p>A typical path: a bump in an analysis&nbsp;03 curve &rarr; &ldquo;investigate&rdquo; (below the figure) &rarr; the explorer finds the peak,
 tells whether the jump is a worse fit at that depth or a different set of places averaged there, outlines the bins that carry it and lists their platforms &rarr; &ldquo;show profiles&rdquo; opens the
 data viewer on one platform &rarr; click a profile to see it whole. Section&nbsp;<a href="#attribution">Attribution</a> explains each step.</p>
 <p class="note">This page is the manual. Run-specific findings, decisions and corrections are on the Analyses page&rsquo;s
@@ -47,7 +47,7 @@ data viewer on one platform &rarr; click a profile to see it whole. Section&nbsp
   scaling (both 0&ndash;1). An observation&rsquo;s cost is w&middot;(&Delta;V)&sup2;; ECCO&rsquo;s cost is the sum over observations.</td></tr>
 <tr><td>cost per datum</td><td>The average of (misfit&nbsp;/&nbsp;&sigma;)&sup2; over many values (step by step, with an example:
   <a href="#costperdatum">Cost per datum, step by step</a>). 1 means one assumed error away; 4 means two.
-  Analysis&nbsp;09 is this against depth (the same as analysis&nbsp;02&rsquo;s red lines).</td></tr>
+  Analysis&nbsp;05 is this against depth (the same as analysis&nbsp;03&rsquo;s red lines).</td></tr>
 <tr><td>geodesic bin</td><td>One of 10,242 cells of roughly equal area (about 220&nbsp;km across) covering the globe.</td></tr>
 <tr><td>depth level</td><td>One of the 97 standard depths (2&nbsp;m to 6000&nbsp;m): 2&ndash;5&nbsp;m apart in the top 100&nbsp;m (23 levels), wider below
   (50&nbsp;m around 1000&nbsp;m, 100&nbsp;m from 1100 to 2000&nbsp;m), 200&nbsp;m apart below 2000&nbsp;m.</td></tr>
@@ -85,7 +85,7 @@ observation gets. Here is how it is made, with a real example.</p>
   points, and makes big misfits count much more than small ones:
   <table class="g"><tr><th>misfit, in units of &sigma;</th><th>cost of that datum</th></tr>
   <tr><td>0.5</td><td>0.25</td></tr><tr><td>1</td><td>1</td></tr><tr><td>2</td><td>4</td></tr><tr><td>3.4</td><td>11.8</td></tr></table></li>
-<li><b>&ldquo;Per datum&rdquo; is the average</b> of those costs over many data. In analysis&nbsp;02, the value at 2400&nbsp;m is the
+<li><b>&ldquo;Per datum&rdquo; is the average</b> of those costs over many data. In analysis&nbsp;03, the value at 2400&nbsp;m is the
   average cost of every datum the class has at 2400&nbsp;m. So:
   <ul><li><b>about 1:</b> on average, the observations are about as far from the reference as &sigma; predicts;</li>
   <li><b>well above 1:</b> a worse fit than &sigma; predicts (or &sigma; is too small there);</li>
@@ -93,20 +93,20 @@ observation gets. Here is how it is made, with a real example.</p>
 </ol>
 <p><b>Why an average and not a total?</b> A total grows with the amount of data: a depth or class with ten times more data would
 have about ten times the total even if it fit just as well. The average lets you compare depths, classes and years that have
-very different amounts of data. (The total is in analysis&nbsp;04.)</p>
+very different amounts of data. (The total is in analysis&nbsp;08.)</p>
 <p><b>One caution.</b> It is an average of squares, so a few big misfits pull it up a lot. An average of 1 can mean every datum is
 about 1&nbsp;&sigma; off, or that eight data in nine fit almost perfectly and the ninth is 3&nbsp;&sigma; off (its cost is 9, and 9
-spread over nine data is 1). The histogram, analysis&nbsp;08, shows which.</p>
+spread over nine data is 1). The histogram, analysis&nbsp;12, shows which.</p>
 <p><b>Weights.</b> &ldquo;Per datum&rdquo; on this site always means the plain score above, (misfit&nbsp;/&nbsp;&sigma;)&sup2;. The model&rsquo;s
 own cost also multiplies each score by two more numbers between 0 and 1: &gamma; (for the size of the model&rsquo;s grid cell) and sf
-(so that crowded places don&rsquo;t count more). Those are the <code>final</code> and <code>nosf</code> lines in analysis&nbsp;02; the
-red <code>true</code> lines, and analysis&nbsp;09, are the plain score.</p>
+(so that crowded places don&rsquo;t count more). Those are the <code>final</code> and <code>nosf</code> lines in analysis&nbsp;03; the
+red <code>true</code> lines, and analysis&nbsp;05, are the plain score.</p>
 """),
     ('report', 'The Analyses page', """
 <p>Choose the obs class, cost type and analysis with the tabs. Click a figure to see it full width. The side panel describes
 the figure; <b>Terminology</b> and <b>Metadata</b> open in it. Within a class, a figure uses the same axes in every cost type,
 so the tabs can be compared by eye.</p>
-<p>Analysis&nbsp;02 (cost per datum against depth) is where most investigations start. Below it, the
+<p>Analysis&nbsp;03 (cost per datum against depth) is where most investigations start. Below it, the
 <b>&ldquo;Investigate it&rdquo;</b> box opens the cost map explorer on the same class and cost type with a chosen cost part, variable
 and depth range, and runs the peak tool there (section <a href="#peak">The peak tool</a>).</p>
 """),
@@ -120,7 +120,7 @@ normalized misfit and &sigma; (ref &minus; obs, (ref &minus; obs)/&sigma;, the a
 <p><b>Maps:</b> the global map (equal area) and the two polar maps; each bin colored by the selection. Hover a bin for its value;
 <b>click a bin</b> for its breakdown (the &ldquo;Clicked bin&rdquo; panel: per level, per year, and a link to its profiles).</p>
 <p><b>Optional: depth profile and peak attribution</b> (the folded panel between the buttons and the maps; not needed for the maps).
-Open it for the <b>depth profile of the selection</b>: the curve analysis&nbsp;02 draws, for the current class, cost type, variable, part and years:
+Open it for the <b>depth profile of the selection</b>: the curve analysis&nbsp;03 draws, for the current class, cost type, variable, part and years:
 for costs, at each level the mean over all its values (cost per datum); for the mean term, the mean over bins; for &ldquo;# data&rdquo;,
 the number of values. On the right, the number of bins per level (log scale).</p>
 <p><b>Depth range</b> (the shaded band on the profile): set it with the from/to menus or on the plot &mdash; drag the band&rsquo;s top or
@@ -168,7 +168,7 @@ calculation on the saved results; nothing is fitted or judged. The page reports 
 <p>Let c<sub>k</sub> be the curve at level k (what the depth profile draws). For costs it is the cost per datum over all values at the
 level: c<sub>k</sub> = &Sigma;<sub>i</sub> C<sub>i,k</sub> / &Sigma;<sub>i</sub> N<sub>i,k</sub>, with C<sub>i,k</sub> the summed cost and
 N<sub>i,k</sub> the number of values in bin i. For the mean term it is the mean over the B<sub>k</sub> bins with data:
-c<sub>k</sub> = &Sigma;<sub>i</sub> J<sub>i,k</sub> / B<sub>k</sub>. These are exactly analysis&nbsp;02&rsquo;s curves.</p>
+c<sub>k</sub> = &Sigma;<sub>i</sub> J<sub>i,k</sub> / B<sub>k</sub>. These are exactly analysis&nbsp;03&rsquo;s curves.</p>
 <p>The <b>peak</b> is the level p with the largest c<sub>k</sub> in the depth range. Its <b>neighbors</b> are the nearest levels with data
 above (p&minus;) and below (p+); the <b>excess</b> is E = c<sub>p</sub> &minus; (c<sub>p&minus;</sub> + c<sub>p+</sub>)/2.</p>
 """),
