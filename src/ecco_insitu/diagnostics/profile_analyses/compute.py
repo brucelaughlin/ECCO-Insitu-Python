@@ -1526,7 +1526,7 @@ def _mean_term_per_bin_figure(res, source, fig_dir, active_vars, ctl, dmax):
     mean-term line is the same sum divided by the level's data instead, M_k / nbar_k); right, the offsets
     b_B = mean(ref - V) over the bin set's data (V observed, ref the reference; the misfit's sign everywhere on the
     site), in degC or psu: their mean
-    (signed) and the mean of |b_B| over the bin sets; side panel, the number of bin sets |B_k|."""
+    (signed) and the mean of |b_B| over the bin sets; side panel, the number of bin sets |B_k| (linear axis)."""
     depth = res['depth']
     nv = len(VARS)
     # one row per variable: the mean term, the offsets, and the number of bin sets
@@ -1573,8 +1573,11 @@ def _mean_term_per_bin_figure(res, source, fig_dir, active_vars, ctl, dmax):
         ab.legend(fontsize=7)
         am.set_xlim(left=0)
         if V in nb:
-            cax.semilogx(np.where(nb[V] > 0, nb[V], np.nan), depth, color=_V_COLOR[V], lw=1.1)
-            _count_ticks(cax.xaxis, None, 4)
+            from matplotlib.ticker import FuncFormatter, MaxNLocator
+            cax.plot(np.where(nb[V] > 0, nb[V], np.nan), depth, color=_V_COLOR[V], lw=1.1)
+            cax.set_xlim(left=0)
+            cax.xaxis.set_major_locator(MaxNLocator(3, integer=True))
+            cax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{x / 1000:g}k' if x >= 1000 else f'{x:g}'))
         cax.tick_params(axis='x', labelsize=7, labelrotation=90)
         cax.set_xlabel('# bin sets')
         cax.set_title(f'{V}: |B_k|')
