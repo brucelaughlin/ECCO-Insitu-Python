@@ -4,10 +4,16 @@ Authors: Sweet Zhang, Ian Fenty, Bruce Laughlin
 Originally: Sweet Zhang, 2023-05-21  
 Updated: 2026-10
 
-Published sites:
-- Analyses (with the cost map explorer, questions page and guide): https://brucelaughlin.github.io/ECCO-Insitu-Python/profile_report_20261027_142247/index.html
-- In situ data viewer: https://brucelaughlin.github.io/ecco-bin-viewer/run_20261027_142247/
-- Documentation: https://brucelaughlin.github.io/ECCO-Insitu-Python/
+**The site: https://brucelaughlin.github.io/ecco-insitu/**
+- Analyses (with the cost map explorer, questions page, guide and the ask-a-question assistant):
+  https://brucelaughlin.github.io/ecco-insitu/profile_report_20261027_142247/
+- In situ data viewer: https://brucelaughlin.github.io/ecco-insitu/bin_viewer/run_20261027_142247/
+- The cost chapter (PDF): https://brucelaughlin.github.io/ecco-insitu/docs/cost_terms.pdf
+  (summary without proofs: https://brucelaughlin.github.io/ecco-insitu/docs/cost_terms_summary.pdf)
+- Code documentation: https://brucelaughlin.github.io/ECCO-Insitu-Python/
+
+The pages are in the repository `brucelaughlin/ecco-insitu` (replaced on every publish); the large data are on S3 +
+CloudFront; how it all connects: [`docs/profile_reports.md`](docs/profile_reports.md).
 
 ---
 
