@@ -42,7 +42,7 @@ _ANALYSIS_TITLES = {
     '02': 'Global mean T and S vs depth',
     '03': 'Cost vs depth, three weight versions (final, nosf, true): ECCO\'s two terms (mean, anomaly) and the total misfit',
     '04': 'The ECCO mean term per bin set, and the offsets themselves, vs depth',
-    '05': 'Cost per datum in units of the assumed error, (ref − obs)²/σ², vs depth, true weights: the ECCO anomaly term and the total misfit',
+    '05': 'Cost per datum in units of the assumed error, (ref − obs)²/σ², vs depth, true weights: the ECCO anomaly term, the offset counted once per datum, and the total misfit',
     '06': 'Global mean cost per datum by depth range',
     '07': 'Global mean cost per datum vs time',
     '08': 'Total cost per month',
@@ -113,7 +113,13 @@ _ANALYSIS_DESC = {
         'their own: at each depth level, the mean over its data of (&Delta;V/&sigma;)&sup2;, the ECCO anomaly term '
         '(solid; own bin means) and the total misfit (dashed; not part of ECCO&rsquo;s cost). With the true weight 1/&sigma;&sup2;, the value is the '
         'squared misfit in units of the assumed error: 1 means the observations are, on average, one &sigma; from '
-        'the reference. The ECCO mean term and ECCO&rsquo;s cost (their sum) are in analysis&nbsp;03, on the same per-datum scale. '
+        'the reference. '
+        '<br>Dotted: <strong>the offset counted once per datum</strong>, &Sigma;<sub>B</sub>&nbsp;<em>n</em><sub>B</sub><em>b</em><sub>B</sub>&sup2;/<em>s</em><sub>B</sub> '
+        'divided by the level&rsquo;s data: how large the mean error is, per datum, in units of &sigma;. It is the ECCO mean term '
+        'without ECCO&rsquo;s cap of 9 (each bin set&rsquo;s mean term times <em>n</em><sub>B</sub>/min(<em>n</em><sub>B</sub>,&nbsp;9)), so it is not part of ECCO&rsquo;s cost. '
+        'The anomaly term measures the model&rsquo;s error in the changes over time within each bin set, the dotted line its error in the time-mean state; '
+        'the two add up to the total misfit, up to a small cross term (cost chapter, Proposition&nbsp;10 and Section&nbsp;7). '
+        'How much the mean error counts in ECCO&rsquo;s cost, the ECCO mean term, and ECCO&rsquo;s cost itself are in analysis&nbsp;03, on the same per-datum scale. '
         'Right panel: number of data at each level.'
     ),
     '06': (

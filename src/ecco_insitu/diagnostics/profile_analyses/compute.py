@@ -422,6 +422,22 @@ def mean_term_per_datum(mt, count):
         return np.where((c > 0) & np.isfinite(cost).any(axis=0), tot / np.where(c > 0, c, 1), np.nan)
 
 
+def offset_n_per_datum(mt, n_bin, count, indsamples=PROFILES_MEAN_INDSAMPLES):
+    """The offset counted once per datum, on the per-datum scale of a depth level: sum_B n_B b_B^2 / s_B over the
+    level's bin sets, divided by the level's split data ``count``. It is ECCO's mean term without the cap,
+    J_m(B) n_B / min(n_B, indsamples), so it needs the true-weight mean term (w_B = min(n, N) / s). With
+    true weights, anomaly term + this = the total misfit up to the cross term and the two means of sigma
+    (cost chapter, Section 7); it measures how large the mean error is, the ECCO mean term how much it
+    counts in ECCO's cost. ``n_bin``: data per (bin, level), with or without the row of bin 0 (no bin)."""
+    cost = np.asarray(mt['cost'], float)
+    n = np.asarray(n_bin, float)
+    n = n[n.shape[0] - cost.shape[0]:]                 # drop bin 0 where ``cost`` has no row for it (loaded results)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        o = np.where(n > 0, cost * n / np.minimum(n, indsamples), np.nan)
+        c = np.asarray(count, float)
+        return np.where((c > 0) & np.isfinite(o).any(axis=0), np.nansum(o, axis=0) / np.where(c > 0, c, 1), np.nan)
+
+
 def _layer_thickness(depth):
     """Thickness (m) of the layer around each depth level: edges at the surface, the midpoints between
     levels, and half a spacing below the deepest level."""
@@ -1000,6 +1016,7 @@ _SP_LS   = {'unsplit': '--', 'split': '-', 'split_own': ':'}
 # What the figures call the cost parts (ECCO's cost is the anomaly term plus the mean term, V4r6's published settings;
 # the unsplit is our comparison and isn't part of ECCO's fit). Legends list ECCO's terms first.
 NAME_MEAN, NAME_ANOM, NAME_TOTAL = 'ECCO mean term', 'ECCO anomaly term', 'total misfit (not in ECCO)'
+NAME_OFFSET_N = 'offset, counted once per datum (not in ECCO)'
 _WV_COLOR = {'final': 'tab:blue', 'nosf': 'tab:orange', 'true': 'tab:red'}
 # Time-series split/unsplit: slightly darker shade + circle markers for split
 _TS_SP_COLOR = {
@@ -1280,6 +1297,10 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
                 ax.plot(an_ + mt, depth, ls='-', color=_WV_COLOR[wv], label=f'{wv} ECCO cost (mean + anomaly)', lw=2.0)
                 ax.plot(mt, depth, ls=_part_ls['mean'], color=_WV_COLOR[wv], label=f'{wv} {NAME_MEAN}', lw=1.4)
             ax.plot(an_, depth, ls=(0, (6, 2)) if with_mean else '-', color=_WV_COLOR[wv], label=f'{wv} {NAME_ANOM}', lw=1.1)
+            if not with_mean and wv == 'true' and CORE_SPLIT == 'own' and (V, wv) in res.get('meanterm', {}):
+                on = offset_n_per_datum(res['meanterm'][(V, wv)], res[f'bias_count_{V}'], cs)
+                ax.plot(np.where(cs >= _MIN_DEPTH_COUNT, on, np.nan), depth, ls=':', color=_WV_COLOR[wv],
+                        label=f'{wv} {NAME_OFFSET_N}', lw=1.4)
             tot = np.where(c >= _MIN_DEPTH_COUNT, res[('a03', V, 'unsplit', wv)]['mean'], np.nan)
             ax.plot(tot, depth, ls='--', color=_WV_COLOR[wv], alpha=0.6, label=f'{wv} {NAME_TOTAL}', lw=1.0)
 
@@ -1314,9 +1335,12 @@ def _make_figures(res, source, fig_dir, lims=None, cost_type=None):
             _count_panel(cax, {V: res[('a03', V, 'unsplit', 'final')]['count'] for V in active_vars},
                          depth, lims[('a03', 'n')])
         rows[0][0][0].set_ylim(_dmax, 0)
-        parts = "ECCO's terms and the total misfit" if an == '03' else 'ECCO anomaly term and total misfit'
-        fig.suptitle(f'{source}: Analysis {an} — {title_sfx} vs depth: {parts} ({how}){ctl}',
-                     fontsize=11)
+        if an == '03':
+            ttl = f"{source}: Analysis 03 — {title_sfx} vs depth: ECCO's terms and the total misfit ({how}){ctl}"
+        else:
+            ttl = (f'{source}: Analysis 05 — {title_sfx} vs depth ({how}){ctl}\n'
+                   'ECCO anomaly term, the offset counted once per datum, and the total misfit')
+        fig.suptitle(ttl, fontsize=11)
         _savefig(fig, fig_dir / f'{an}_cost_depth_{source}.png',
                  margins=dict(left=0.09, right=0.97, bottom=0.06, top=0.93) if zoom else True)
 
@@ -1910,6 +1934,10 @@ def _make_compare_figures(ra, rb, na, nb, source, fig_dir):
                     ax.plot(an_ + mt, depth, ls='-', color=col, lw=2.0, label=f'{name} ECCO cost (mean + anomaly)')
                     ax.plot(mt, depth, ls=':', color=col, lw=1.4, label=f'{name} {NAME_MEAN}')
                 ax.plot(an_, depth, ls=(0, (6, 2)) if with_mean else '-', color=col, lw=1.1, label=f'{name} {NAME_ANOM}')
+                if not with_mean and CORE_SPLIT == 'own' and (V, 'true') in r.get('meanterm', {}):
+                    on = offset_n_per_datum(r['meanterm'][(V, 'true')], r[f'bias_count_{V}'], cs)
+                    ax.plot(np.where(cs >= _MIN_DEPTH_COUNT, on, np.nan), depth, ls=':', color=col, lw=1.4,
+                            label=f'{name} {NAME_OFFSET_N}')
                 tot = np.where(c >= _MIN_DEPTH_COUNT, r[('a03', V, 'unsplit', 'true')]['mean'], np.nan)
                 ax.plot(tot, depth, ls='--', color=col, alpha=0.6, lw=1.0, label=f'{name} {NAME_TOTAL}')
             ax.set_xlabel(f'{V} cost per datum, (misfit/σ)², true weights')
