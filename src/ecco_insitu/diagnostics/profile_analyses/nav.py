@@ -1,6 +1,6 @@
 """
 The site's navigation bar: the same links, in the same place, on every page (the analyses, the cost map explorer,
-the in situ data viewer, the questions page and the guide), with the current page marked. Replaces the old
+the in situ data viewer, the questions page and the guide) and the cost chapter, with the current page marked. Replaces the old
 "back to the report" links, so any page is one click from any other.
 
 The in situ data viewer is a separate site; it builds the same bar in its own page (bin_viewer/viewer.html,
@@ -15,7 +15,11 @@ PAGES = [
     ('data', None, 'In situ data viewer', 'The observations themselves: every profile, per geodesic bin'),
     ('questions', 'questions.html', 'What do you want to know?', 'Common questions, each opening a page set up to answer it'),
     ('guide', 'guide.html', 'Guide', 'How to use every page; what the terms mean; how the attribution works'),
+    ('chapter', '../docs/cost_terms.pdf', 'Cost chapter (PDF)',
+     'The mathematics of the cost, its two terms and every average shown on these pages (opens in a new tab)'),
 ]
+# documents open in a new tab, so closing them leaves the site open
+NEW_TAB = {'chapter'}
 
 CSS = """
 .navrow { display: flex; align-items: center; gap: 1em; padding: 0.35em 1em; background: #f2f6fb; border-bottom: 1px solid #d6e0ec; }
@@ -49,6 +53,7 @@ def bar(current, bin_viewer=None, ids=None):
             href = bin_viewer.rstrip('/') + '/'
         cls = ' '.join(c for c in ('here' if key == current else '', 'navq' if key == 'questions' else '') if c)
         idattr = f' id="{ids[key]}"' if ids and key in ids else ''
-        out.append(f'<a href="{_html.escape(href)}"{idattr}{f" class={chr(34)}{cls}{chr(34)}" if cls else ""} '
+        tab = ' target="_blank" rel="noopener"' if key in NEW_TAB else ''
+        out.append(f'<a href="{_html.escape(href)}"{idattr}{f" class={chr(34)}{cls}{chr(34)}" if cls else ""}{tab} '
                    f'title="{_html.escape(tip)}">{_html.escape(label)}</a>')
     return '<nav class="sitenav" aria-label="pages of this site">' + ''.join(out) + '</nav>'

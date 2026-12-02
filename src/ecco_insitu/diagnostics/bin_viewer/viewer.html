@@ -356,8 +356,10 @@ function siteNav(back) {
   const base = back.split('?')[0].split('#')[0].replace(/[^/]*$/, ''), el = document.getElementById('sitenav');
   const q = new URLSearchParams({src: S.src});
   const links = [['Analyses', base + 'index.html?' + q, ''], ['Cost map explorer', base + 'viewer.html?' + q, ''],
-                 ['In situ data viewer', '#', 'here'], ['What do you want to know?', base + 'questions.html', 'navq'], ['Guide', base + 'guide.html', '']];
-  el.innerHTML = '<span class="site">ECCO in situ profiles</span>' + links.map(([t, h, c]) => `<a href="${h}" class="${c}">${t}</a>`).join('');
+                 ['In situ data viewer', '#', 'here'], ['What do you want to know?', base + 'questions.html', 'navq'], ['Guide', base + 'guide.html', ''],
+                 ['Cost chapter (PDF)', base + '../docs/cost_terms.pdf', '', true]];      // documents: a new tab
+  el.innerHTML = '<span class="site">ECCO in situ profiles</span>' + links.map(([t, h, c, tab]) =>
+    `<a href="${h}" class="${c}"${tab ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`).join('');
   el.style.display = '';
 }
 function foldSummary() {       // the folded bar's one line: what the maps show

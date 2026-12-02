@@ -470,8 +470,8 @@ def _notes_html(metas):
 {_excluded_note(metas)}
 <p class="notes-lede">This run&rsquo;s findings, open decisions and corrections. How to use the pages and how the
 attribution tools work: the <a href="guide.html">Guide</a>. The math of the cost, its two terms and every average
-shown here: the cost chapter, <a href="../docs/cost_terms.pdf">with proofs</a> or
-<a href="../docs/cost_terms_summary.pdf">without</a> (PDF).</p>
+shown here: the cost chapter, <a href="../docs/cost_terms.pdf" target="_blank" rel="noopener">with proofs</a> or
+<a href="../docs/cost_terms_summary.pdf" target="_blank" rel="noopener">without</a> (PDF, in a new tab).</p>
 <p class="notes-toc">On this page: <a href="#n-read">1. Reading the figures</a> &middot; <a href="#n-data">2. Data notes</a> &middot;
 <a href="#n-open">3. Open decisions</a> &middot; <a href="#n-err">4. Errata and known limitations</a> &middot; <a href="#n-split">5. Pooled vs own split</a>
 &middot; <a href="#n-year">6. Year split</a></p>

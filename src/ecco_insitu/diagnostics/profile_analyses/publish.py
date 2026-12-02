@@ -5,7 +5,7 @@ The site repository (``site.repo`` in the settings, e.g. ``brucelaughlin/ecco-in
 branch at ``site.url``. Each publish replaces that branch with a single commit (a force push, no history), so the
 repository never grows. It holds:
 
-- ``index.html``: a landing page linking to everything below;
+- ``index.html``: forwards to the first report's Analyses page (with a plain list of links for browsers that don't);
 - ``<report name>/``: each Analyses site (``profile-report --site`` folders: the pages, ``figures/`` and
   ``viewer/index.json``). The cost map explorer's data (``viewer/*.bin``, ``grid.json``) go to
   ``<s3_bucket>/reports/<report name>/<build version>/`` and ``viewer/index.json`` gets ``data_url`` pointing there
@@ -130,21 +130,26 @@ def _add_documents(documents, work):
 
 
 def _landing(work, reports, viewers, docs=()):
-    """The site's root page: links to every report and data viewer."""
+    """The site's root page: it forwards to the first report's Analyses page (the site's front door: every other
+    page, the data viewer and the documents are linked from there), keeping a plain list of links for browsers
+    that don't follow the forward."""
     def title(site):
         t = (site / 'index.html').read_text(errors='ignore')
         a, b = t.find('<title>'), t.find('</title>')
         return html.unescape(t[a + 7:b]).strip() if a >= 0 < b else site.name
+    first = f'{reports[0].name}/' if reports else None
     items = ''.join(f'<li><a href="{r.name}/index.html">{html.escape(title(r))}</a></li>' for r in reports)
     views = ''.join(f'<li><a href="bin_viewer/{v.name}/">In situ data viewer: {html.escape(v.name)}</a></li>' for v in viewers)
-    docs_ = ''.join(f'<li><a href="docs/{n}">{html.escape(t)}</a></li>' for n, t in docs)
+    docs_ = ''.join(f'<li><a href="docs/{n}" target="_blank" rel="noopener">{html.escape(t)}</a></li>' for n, t in docs)
+    fwd = (f'<meta http-equiv="refresh" content="0; url={first}"><link rel="canonical" href="{first}">'
+           f'<script>location.replace("{first}" + location.search + location.hash)</script>') if first else ''
     (work / 'index.html').write_text(
-        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>ECCO in situ profiles</title>'
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>ECCO in situ profiles</title>' + fwd +
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<style>body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:46em;margin:2em auto;'
         'padding:0 1em;color:#222}h1{font-size:1.5em;color:#1a3a5c}a{color:#1a5ca8}li{margin:.3em 0}</style></head><body>'
         '<h1>ECCO in situ profiles</h1>'
-        '<p>Cost analyses of the in situ profile data against the WOA23 climatology and the ECCO state estimates.</p>'
+        + (f'<p>Opening <a href="{first}">the analyses</a>&hellip;</p>' if first else '') +
         f'<h2>Analyses</h2><ul>{items}</ul><h2>Data</h2><ul>{views}</ul>'
         + (f'<h2>Documents</h2><ul>{docs_}</ul>' if docs_ else '') +
         '<p style="color:#666;font-size:.9em">Code and documentation: '
