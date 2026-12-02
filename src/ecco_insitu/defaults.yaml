@@ -210,6 +210,9 @@ site:
   s3_url: https://d1r1rp2b701s7u.cloudfront.net
   # the AWS CLI profile for the bucket
   aws_profile: ecco-site
+  # documents copied to the site's docs/ on every publish and linked from the landing page and the reports' Notes:
+  # a list of {file: <path>, title: <link text>} (set the paths in config/local.yaml)
+  documents: []
 
 # -------------------------------------------------------------------------------------
 # Ask-a-question assistant (prototype; ecco-insitu assistant; docs/planning/llm_assistant.md)

@@ -12,7 +12,9 @@ repository never grows. It holds:
   through CloudFront: a folder per build, so a page never mixes cached files of two builds;
 - ``bin_viewer/<run name>/``: the in situ data viewer's page (``index.html``, ``vendor/`` and a stub ``index.json``
   holding ``data_url``) from a data viewer folder whose data were already uploaded with
-  ``python -m ecco_insitu.diagnostics.bin_viewer.export --out <folder> --s3 ...`` (docs/bin_viewer.md).
+  ``python -m ecco_insitu.diagnostics.bin_viewer.export --out <folder> --s3 ...`` (docs/bin_viewer.md);
+- ``docs/``: the documents listed under ``site.documents`` (e.g. the cost chapter's PDFs), copied as they are on
+  every publish, so the site always has their current version.
 
 The documentation (Sphinx) is separate: the code repository's docs workflow publishes it on that repository's own
 Pages site.
@@ -72,7 +74,21 @@ def _add_bin_viewer(folder, work):
     print(f'bin_viewer/{folder.name}: the data viewer page (data at {index["data_url"]})')
 
 
-def _landing(work, reports, viewers):
+def _add_documents(documents, work):
+    """Copy the documents (``site.documents``: dicts with ``file`` and ``title``) to docs/; returns
+    [(name, title)]."""
+    out = []
+    for d in documents or ():
+        f = Path(os.path.expanduser(d['file']))
+        if not f.is_file():
+            raise SystemExit(f'site.documents: {f} not found')
+        (work / 'docs').mkdir(exist_ok=True)
+        shutil.copy2(f, work / 'docs' / f.name)
+        out.append((f.name, d.get('title') or f.name))
+    return out
+
+
+def _landing(work, reports, viewers, docs=()):
     """The site's root page: links to every report and data viewer."""
     def title(site):
         t = (site / 'index.html').read_text(errors='ignore')
@@ -80,6 +96,7 @@ def _landing(work, reports, viewers):
         return html.unescape(t[a + 7:b]).strip() if a >= 0 < b else site.name
     items = ''.join(f'<li><a href="{r.name}/index.html">{html.escape(title(r))}</a></li>' for r in reports)
     views = ''.join(f'<li><a href="bin_viewer/{v.name}/">In situ data viewer: {html.escape(v.name)}</a></li>' for v in viewers)
+    docs_ = ''.join(f'<li><a href="docs/{n}">{html.escape(t)}</a></li>' for n, t in docs)
     (work / 'index.html').write_text(
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>ECCO in situ profiles</title>'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -88,13 +105,15 @@ def _landing(work, reports, viewers):
         '<h1>ECCO in situ profiles</h1>'
         '<p>Cost analyses of the in situ profile data against the WOA23 climatology and the ECCO state estimates.</p>'
         f'<h2>Analyses</h2><ul>{items}</ul><h2>Data</h2><ul>{views}</ul>'
+        + (f'<h2>Documents</h2><ul>{docs_}</ul>' if docs_ else '') +
         '<p style="color:#666;font-size:.9em">Code and documentation: '
         '<a href="https://github.com/brucelaughlin/ECCO-Insitu-Python">ECCO-Insitu-Python</a>.</p></body></html>\n')
 
 
-def publish(reports, bin_viewers=(), site_repo=None, s3=None, aws_profile=None, dry_run=False):
-    """Replace the site repository's main branch with the given report folders and data viewer pages (one commit,
-    force-pushed). ``s3``: (bucket, CloudFront address) for the explorer data; None keeps them on the site."""
+def publish(reports, bin_viewers=(), site_repo=None, s3=None, aws_profile=None, dry_run=False, documents=()):
+    """Replace the site repository's main branch with the given report folders, data viewer pages and documents
+    (one commit, force-pushed). ``s3``: (bucket, CloudFront address) for the explorer data; None keeps them on the
+    site. ``documents``: see _add_documents."""
     reports = [Path(r).resolve() for r in reports]
     bin_viewers = [Path(v).resolve() for v in bin_viewers]
     for r in reports:
@@ -110,7 +129,8 @@ def publish(reports, bin_viewers=(), site_repo=None, s3=None, aws_profile=None, 
                 _upload_explorer_data(r, work / r.name, *s3, aws_profile, dry_run)
         for v in bin_viewers:
             _add_bin_viewer(v, work)
-        _landing(work, reports, bin_viewers)
+        docs = _add_documents(documents, work)
+        _landing(work, reports, bin_viewers, docs)
         (work / '.nojekyll').write_text('')          # serve files as they are
         (work / 'README.md').write_text(
             'The published ECCO in situ profile site (made by `ecco-insitu publish-reports` from '
@@ -118,7 +138,8 @@ def publish(reports, bin_viewers=(), site_repo=None, s3=None, aws_profile=None, 
             'no history). The large data are on S3 + CloudFront.\n')
         size = sum(f.stat().st_size for f in work.rglob('*') if f.is_file()) / 1e6
         print(f'{site_repo}: {", ".join(r.name for r in reports)}; '
-              f'{", ".join("bin_viewer/" + v.name for v in bin_viewers) or "no data viewer"} ({size:.0f} MB)')
+              f'{", ".join("bin_viewer/" + v.name for v in bin_viewers) or "no data viewer"}; '
+              f'{", ".join("docs/" + n for n, _ in docs) or "no documents"} ({size:.0f} MB)')
         if dry_run:
             print('dry run: nothing pushed')
             return
@@ -146,4 +167,5 @@ def cli(argv=None):
     cfg = config_loader.load(a.config, a.overrides)
     g = lambda k: config_loader.get(cfg, k)
     s3 = None if a.no_s3 or not g('site.s3_bucket') else (g('site.s3_bucket'), g('site.s3_url'))
-    publish(a.reports, a.bin_viewer_folder, a.site_repo or g('site.repo'), s3, g('site.aws_profile'), a.dry_run)
+    publish(a.reports, a.bin_viewer_folder, a.site_repo or g('site.repo'), s3, g('site.aws_profile'), a.dry_run,
+            g('site.documents') or ())

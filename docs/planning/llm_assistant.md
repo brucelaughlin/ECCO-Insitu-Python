@@ -1,5 +1,57 @@
 # Ask-a-question assistant for the report site (planning)
 
+## Chapter 2 (from 2026-12-02): on the public site, outside the institution
+
+**Decision (the user; to be confirmed with the team lead, who was positive when it was first discussed):** the
+assistant runs on the public site, for anyone, paid by the user personally. The institution's AI service and its
+rules (JPL-network proxy, Application subscription, charge number, security-plan approval) were constraints of
+internal hosting and no longer apply: the site, its data and the model account are all outside the institution, and
+nothing in it is export controlled. The sections below "Chapter 1" are the history of the internal route.
+
+Kept from chapter 1: the design (the model only picks among fixed, checked tools and summarizes their numbers; it
+never sees data), the AI notice under every answer, the buttons stay (the box sits beside them), questions logged.
+
+### Design
+
+```
+browser (anyone, on the public site)
+  question + current view  ──▶  CloudFront d1r1rp2b701s7u.cloudfront.net/api/ask   (the address the data use:
+                                    │                                                no new domain, which the
+                                    ▼                                                secure network would block)
+                                AWS Lambda (the user's account): the API key, per-visitor and daily limits,
+                                the tools (tools.py) on compact tool data in S3, the question log in S3
+                                    │
+                                    ▼
+                                Anthropic API (Claude Haiku), tool calling
+```
+
+- **Tool data:** the tools read only parts of the analysis NetCDF files (2.5 GB). Those parts, summed over years
+  to (bin, level) where the tools use them so, are ~1.1 GB as float32, **~145 MB compressed** (measured
+  2026-12-02 on profile_analyses_20261130_142247). Written by a new step of `publish-reports` next to the explorer
+  data, so the assistant always matches the published site.
+- **Cost (measured on our 29 logged questions):** ~6,400 input + ~380 output tokens per question, about **$0.008**
+  at Haiku prices (assumed ~$1 / $5 per million tokens; check the current price). 1,000 questions a month ≈ $8.
+  Lambda, the CloudFront route and S3 stay within AWS's free tier at this use (the AWS free plan ends 2027-05-18).
+- **Guards:** a hard monthly limit on the Anthropic account (e.g. $20), a daily question cap and a per-visitor
+  rate limit in the Lambda, a maximum of 6 tool rounds and 1,200 output tokens per answer, questions capped at
+  2,000 characters.
+- **The page:** widget.js on every page; it shows the box only when `/api/ask` answers its status check, so the
+  site works without it.
+
+### To do
+- [ ] the user: an Anthropic API account (console.anthropic.com) on their card, with a monthly spending limit; an
+      API key, given to the Lambda only (encrypted setting or Secrets Manager), never in the page or the repository
+- [ ] `server.py`: a model class for the Anthropic API beside the Managed API one (a settings choice)
+- [ ] the compact tool data and its upload in `publish-reports`; `tools.Analysis` reads it
+- [ ] the Lambda handler (answer() unchanged), its deployment, the CloudFront `/api/*` behavior
+- [ ] widget.js on the published pages; the status check; the AI notice
+- [ ] test on a separate path first; then switch it on
+- [ ] tell the team lead it runs on the user's own account
+
+---
+
+## Chapter 1 (2026-11-04 to 2026-11-06): the internal route (history)
+
 Started 2026-11-04, after a senior team member asked for an LLM on the site: a user asks a question, the site
 answers with supporting plots. Status (2026-11-06): **the AI-service team answered** (summary below); the design is
 updated to match. Decisions made 2026-11-06 (below): an Application subscription on a charge number, and a local prototype first.
