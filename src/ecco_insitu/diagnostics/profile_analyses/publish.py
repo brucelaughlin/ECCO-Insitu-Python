@@ -13,6 +13,10 @@ repository never grows. It holds:
 - ``bin_viewer/<run name>/``: the in situ data viewer's page (``index.html``, ``vendor/`` and a stub ``index.json``
   holding ``data_url``) from a data viewer folder whose data were already uploaded with
   ``python -m ecco_insitu.diagnostics.bin_viewer.export --out <folder> --s3 ...`` (docs/bin_viewer.md);
+- the ask-a-question box (``assistant/widget.js``) on every page of every report, when ``site.assistant_api`` is set:
+  it calls that address (the Lambda behind CloudFront ``/api``, docs/planning/llm_assistant.md) and shows itself
+  only if it answers. The assistant's compact data (``assistant/bundle.py``) for the first report's analysis go to
+  ``<s3_bucket>/assistant/<analysis name>/``, and the Lambda is pointed at them (``site.assistant_function``);
 - ``docs/``: the documents listed under ``site.documents`` (e.g. the cost chapter's PDFs), copied as they are on
   every publish, so the site always has their current version.
 
@@ -74,6 +78,43 @@ def _add_bin_viewer(folder, work):
     print(f'bin_viewer/{folder.name}: the data viewer page (data at {index["data_url"]})')
 
 
+def _add_widget(work_site, api):
+    """Put the question box on every page of a published report, calling ``api``."""
+    from ecco_insitu.diagnostics.assistant import server as _srv
+    (work_site / 'assistant.js').write_bytes(_srv.WIDGET.read_bytes())
+    tag = f'<script src="assistant.js" data-api="{html.escape(api.rstrip("/"))}"></script>'
+    for page in work_site.glob('*.html'):
+        t = page.read_text(encoding='utf-8')
+        if 'assistant.js' not in t:
+            page.write_text(t.replace('</body>', tag + '</body>', 1) if '</body>' in t else t + tag, encoding='utf-8')
+
+
+def _publish_assistant(report, bucket, function, region, profile, dry_run):
+    """Write the assistant's bundle for ``report``'s analysis, upload it, and point the Lambda ``function`` at it."""
+    from ecco_insitu.diagnostics.assistant import bundle
+    from ecco_insitu import config as config_loader
+    adir = json.loads((report / 'viewer' / 'index.json').read_text()).get('analysis_dir')
+    if not adir or not Path(adir).is_dir():
+        raise SystemExit(f'{report}: no analysis folder recorded (rebuild it with profile-report --site)')
+    dest = f'{bucket.rstrip("/")}/assistant/{Path(adir).name}'
+    with tempfile.TemporaryDirectory() as tmp:
+        size = bundle.write(adir, tmp, config_loader.get(config_loader.load([], []), 'paths.geodesic_bin_csv'))
+        subprocess.run(['aws', 's3', 'sync', tmp, dest + '/', '--only-show-errors', *(['--dryrun'] if dry_run else [])],
+                       check=True, env=_aws_env(profile))
+    print(f'assistant: data -> {dest} ({size / 1e6:.0f} MB)')
+    if dry_run or not function:
+        return
+    env = json.loads(subprocess.run(['aws', 'lambda', 'get-function-configuration', '--region', region,
+                                     '--function-name', function, '--query', 'Environment'],
+                                    check=True, capture_output=True, text=True, env=_aws_env(profile)).stdout)
+    if env['Variables'].get('BUNDLE') != dest:
+        env['Variables']['BUNDLE'] = dest
+        subprocess.run(['aws', 'lambda', 'update-function-configuration', '--region', region, '--function-name', function,
+                        '--environment', json.dumps(env), '--query', 'LastUpdateStatus'],
+                       check=True, capture_output=True, env=_aws_env(profile))
+        print(f'assistant: {function} now reads {dest}')
+
+
 def _add_documents(documents, work):
     """Copy the documents (``site.documents``: dicts with ``file`` and ``title``) to docs/; returns
     [(name, title)]."""
@@ -110,10 +151,12 @@ def _landing(work, reports, viewers, docs=()):
         '<a href="https://github.com/brucelaughlin/ECCO-Insitu-Python">ECCO-Insitu-Python</a>.</p></body></html>\n')
 
 
-def publish(reports, bin_viewers=(), site_repo=None, s3=None, aws_profile=None, dry_run=False, documents=()):
+def publish(reports, bin_viewers=(), site_repo=None, s3=None, aws_profile=None, dry_run=False, documents=(),
+            assistant=None):
     """Replace the site repository's main branch with the given report folders, data viewer pages and documents
     (one commit, force-pushed). ``s3``: (bucket, CloudFront address) for the explorer data; None keeps them on the
-    site. ``documents``: see _add_documents."""
+    site. ``documents``: see _add_documents. ``assistant``: {'api', 'function', 'region'} (see _add_widget and
+    _publish_assistant), or None for no question box."""
     reports = [Path(r).resolve() for r in reports]
     bin_viewers = [Path(v).resolve() for v in bin_viewers]
     for r in reports:
@@ -127,6 +170,11 @@ def publish(reports, bin_viewers=(), site_repo=None, s3=None, aws_profile=None, 
             shutil.copytree(r, work / r.name)
             if s3:
                 _upload_explorer_data(r, work / r.name, *s3, aws_profile, dry_run)
+            if assistant:
+                _add_widget(work / r.name, assistant['api'])
+        if assistant and s3 and reports:
+            _publish_assistant(reports[0], s3[0], assistant.get('function'), assistant.get('region', 'us-east-2'),
+                               aws_profile, dry_run)
         for v in bin_viewers:
             _add_bin_viewer(v, work)
         docs = _add_documents(documents, work)
@@ -167,5 +215,7 @@ def cli(argv=None):
     cfg = config_loader.load(a.config, a.overrides)
     g = lambda k: config_loader.get(cfg, k)
     s3 = None if a.no_s3 or not g('site.s3_bucket') else (g('site.s3_bucket'), g('site.s3_url'))
+    api = g('site.assistant_api')
+    assistant = {'api': api, 'function': g('site.assistant_function'), 'region': g('site.assistant_region')} if api else None
     publish(a.reports, a.bin_viewer_folder, a.site_repo or g('site.repo'), s3, g('site.aws_profile'), a.dry_run,
-            g('site.documents') or ())
+            g('site.documents') or (), assistant)

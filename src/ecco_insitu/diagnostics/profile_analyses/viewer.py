@@ -480,7 +480,8 @@ def write(analysis_dir, out, bin_viewer=None):
     # file's address, so a browser never mixes cached files of two builds (the names stay the same)
     import time
     index = {'files': {}, 'spikes': {}, 'core_split': meta.get('core_split', pa.CORE_SPLIT),
-             'format': DATA_FORMAT, 'version': time.strftime('%Y%m%d%H%M%S')}
+             'format': DATA_FORMAT, 'version': time.strftime('%Y%m%d%H%M%S'),
+             'analysis_dir': str(Path(analysis_dir).resolve())}     # for publish-reports (the assistant's bundle)
     # bin centers (lon, lat; bin id = index + 1), for the clicked-bin panel and the link into the data viewer
     from ecco_insitu import config as config_loader
     csv = config_loader.get(config_loader.load(), 'paths.geodesic_bin_csv')

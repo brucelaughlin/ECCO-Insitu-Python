@@ -213,6 +213,11 @@ site:
   # documents copied to the site's docs/ on every publish and linked from the landing page and the reports' Notes:
   # a list of {file: <path>, title: <link text>} (set the paths in config/local.yaml)
   documents: []
+  # the ask-a-question box on the published pages: the assistant's address (null: no box), its Lambda function and
+  # region (publish-reports uploads its data and points the function at them; docs/planning/llm_assistant.md)
+  assistant_api: https://d1r1rp2b701s7u.cloudfront.net/api
+  assistant_function: ecco-insitu-assistant
+  assistant_region: us-east-2
 
 # -------------------------------------------------------------------------------------
 # Ask-a-question assistant (prototype; ecco-insitu assistant; docs/planning/llm_assistant.md)

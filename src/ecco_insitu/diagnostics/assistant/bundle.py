@@ -108,6 +108,7 @@ def _check(A, B):
 
 
 def cli(argv=None):
+    """Command line: write the bundle of an analysis folder."""
     from ecco_insitu import config as config_loader
     p = argparse.ArgumentParser(description='Write the assistant\'s compact data for an analysis folder.')
     p.add_argument('analysis_dir')

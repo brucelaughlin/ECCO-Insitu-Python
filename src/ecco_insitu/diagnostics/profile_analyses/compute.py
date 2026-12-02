@@ -2253,8 +2253,7 @@ def load_results(path):
                 if f'meanterm__{V}__{wv}__mean_depth' in nc.variables:
                     res['meanterm'][(V, wv)] = {'per_depth': g(f'meanterm__{V}__{wv}__mean_depth').astype(float),
                                                 'nbins': g(f'meanterm__{V}__{wv}__nbins_depth'),
-                                                'cost': g(f'meanterm__{V}__{wv}__by_bin_depth').astype(float)
-                                                if wv == 'true' else None}
+                                                'cost': g(f'meanterm__{V}__{wv}__by_bin_depth').astype(float)}
         for V in VARS:
             for sp in SPLIT_MODES:
                 for wv in WEIGHT_VERS:

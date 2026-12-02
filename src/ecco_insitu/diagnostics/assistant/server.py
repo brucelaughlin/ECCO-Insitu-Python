@@ -156,6 +156,7 @@ class AnthropicModel:
                                                          'completion_tokens': u.get('output_tokens')}}
 
     def chat(self, messages, tools):
+        """One Messages API call with tool calling, in and out in the OpenAI format; retries 429 / 529 / 5xx."""
         system, msgs, tl = self._to_anthropic(messages, tools)
         body = json.dumps({'model': self.model, 'max_tokens': self.max_tokens, 'system': system,
                            'messages': msgs, 'tools': tl}).encode()

@@ -76,10 +76,12 @@ class Analysis(_Base):
 
     @property
     def years(self):
+        """(first, last) year of the explorer's yearly blocks."""
         ds = self.nc(self.sources[0], self.cost_types[0])
         return int(ds.viewer_year0), int(ds.viewer_year0 + ds.viewer_n_blocks - 1)
 
     def names(self, src, ct):
+        """The variables saved for one class and cost type."""
         return self.nc(src, ct).variables
 
     def _get(self, src, ct, name):
@@ -133,6 +135,7 @@ class Bundle(_Base):
         return self._cache[(src, ct)]
 
     def names(self, src, ct):
+        """The variables the bundle holds for one class and cost type."""
         self._check(src, ct)
         return self._vars.get((src, ct), set())
 
@@ -140,6 +143,7 @@ class Bundle(_Base):
         return self._npz(src, ct)[name]
 
     def binlev(self, src, ct, V, core):
+        """(summed cost, data) per (bin 0..N_BINS, level) over all years, as saved in the bundle."""
         name = f'binlev__{V}__{core}__sum'
         if not self.has(src, ct, name):
             raise ToolError(f'{src} {ct} has no {V} data')
