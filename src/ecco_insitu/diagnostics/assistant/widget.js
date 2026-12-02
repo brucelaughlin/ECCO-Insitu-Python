@@ -1,8 +1,10 @@
-// The ask-a-question box (prototype). Added to the report site's pages only by the local assistant server
-// (ecco-insitu assistant), so the published site never shows it. It sends the question and the page's current
-// view to the server, and shows the answer, the required AI notice and links to the views behind the numbers.
+// The ask-a-question box. On the published site, publish-reports adds it to every page with data-api set to the
+// assistant's address (the site's CloudFront /api); the local server (ecco-insitu assistant) adds it with its own
+// /assistant. It appears only when <api>/status answers, so a page without a reachable assistant is unchanged. It
+// sends the question and the page's current view, and shows the answer, the AI notice and links to the views.
 (() => {
   'use strict';
+  const API = ((document.currentScript && document.currentScript.dataset.api) || '/assistant').replace(/\/$/, '');
   const PAGES = {'index.html': 'report', '': 'report', 'viewer.html': 'explorer', 'questions.html': 'questions', 'guide.html': 'guide'};
   const here = PAGES[location.pathname.split('/').pop()] || 'other';
   let STATUS = null;
@@ -53,7 +55,7 @@
     const a = el('div', 'a', 'Working…'); log.appendChild(a); log.scrollTop = log.scrollHeight;
     btn.disabled = true;
     try {
-      const r = await fetch('/assistant/ask', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      const r = await fetch(API + '/ask', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                                body: JSON.stringify({question, view: currentView()})});
       const out = await r.json();
       if (!r.ok) throw new Error(out.error || r.status);
@@ -69,11 +71,11 @@
   }
 
   async function init() {
-    try { const r = await fetch('/assistant/status'); if (!r.ok) return; STATUS = await r.json(); } catch (e) { return; }
+    try { const r = await fetch(API + '/status'); if (!r.ok) return; STATUS = await r.json(); } catch (e) { return; }
     const st = el('style'); st.textContent = css; document.head.appendChild(st);
     const btn = el('button', null, 'Ask a question'); btn.id = 'asst-btn'; document.body.appendChild(btn);
     const box = el('div'); box.id = 'asst';
-    box.innerHTML = `<div class="hd"><b>Ask a question</b><span>${STATUS.offline ? 'offline test mode (no AI)' : 'prototype · ' + STATUS.model.replace('us.anthropic.', '')}</span>
+    box.innerHTML = `<div class="hd"><b>Ask a question</b><span>${STATUS.offline ? 'offline test mode (no AI)' : 'AI · ' + STATUS.model.replace('us.anthropic.', '')}</span>
       <button class="clr" title="Clear the questions and answers">clear</button><button class="x" title="Close (the button at the bottom right opens it again; Esc also closes)">✕</button></div>
       <div class="log"></div><div class="hint">E.g. “Where does the peak near 2400 m in Argo T against the model come from?” ·
       “Which obs class fits the model worst above 2000 m?” · “Is the XBT misfit a steady offset?” The answer uses this page's

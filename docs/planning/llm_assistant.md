@@ -38,15 +38,31 @@ browser (anyone, on the public site)
 - **The page:** widget.js on every page; it shows the box only when `/api/ask` answers its status check, so the
   site works without it.
 
-### To do
-- [ ] the user: an Anthropic API account (console.anthropic.com) on their card, with a monthly spending limit; an
-      API key, given to the Lambda only (encrypted setting or Secrets Manager), never in the page or the repository
-- [ ] `server.py`: a model class for the Anthropic API beside the Managed API one (a settings choice)
-- [ ] the compact tool data and its upload in `publish-reports`; `tools.Analysis` reads it
-- [ ] the Lambda handler (answer() unchanged), its deployment, the CloudFront `/api/*` behavior
-- [ ] widget.js on the published pages; the status check; the AI notice
-- [ ] test on a separate path first; then switch it on
+### Status (2026-12-02): deployed, not yet shown on the pages
+- [x] Anthropic account (Individual), $5 prepaid, auto-reload off; key in SSM SecureString
+      `/ecco-insitu/anthropic-api-key` (us-east-2), stored by the user (never in the chat or the repository)
+- [x] `server.AnthropicModel` (Messages API, standard library only) beside the Managed API `Model`
+- [x] the bundle (`assistant/bundle.py`): 145 MB on `s3://ecco-insitu-site/assistant/profile_analyses_20261130_142247/`;
+      the tools give the same results on it as on the analysis folder (14 calls compared)
+- [x] `assistant/lambda_handler.py`; IAM role `ecco-insitu-assistant-role` (read assistant/* in S3, read and
+      decrypt the one key parameter, write its logs); function `ecco-insitu-assistant` (Python 3.12, arm64, 1 GB,
+      60 s), function URL refusing callers without the `x-origin-verify` secret that CloudFront adds
+- [x] CloudFront EJS2IABBDATL: origin `assistant-lambda` and behavior `/api/*` (no caching, all viewer headers
+      except Host); the default behavior unchanged. Tested: /api/status and /api/ask through CloudFront; the
+      function URL alone refuses (403); the site's data still load
+- [ ] `publish-reports`: add widget.js to the pages with `data-api` = the CloudFront /api, and upload the bundle with
+      each publish (the Lambda's BUNDLE setting then points to the new folder)
 - [ ] tell the team lead it runs on the user's own account
+
+### Operating it
+- Questions log: `AWS_PROFILE=ecco-site aws logs tail /aws/lambda/ecco-insitu-assistant --region us-east-2 --since 1d`
+  (one `question_log` JSON line per question: question, view, tool calls, answer, tokens, seconds).
+- Spending: console.anthropic.com → Usage; the credit is the hard cap (auto-reload off).
+- Limits: the function's environment `PER_VISITOR_HOUR` (20), `PER_DAY` (200).
+- Code update: zip `assistant/{server,tools,lambda_handler}.py` with numpy (manylinux aarch64, cp312) under
+  `ecco_insitu/diagnostics/assistant/`, then `aws lambda update-function-code --function-name ecco-insitu-assistant`.
+- Turn it off: remove the `/api/*` behavior in CloudFront (the box then hides itself), or delete the key in the
+  Anthropic console.
 
 ---
 

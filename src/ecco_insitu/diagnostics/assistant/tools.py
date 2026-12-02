@@ -10,13 +10,11 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-import netCDF4
 import numpy as np
 
-from ecco_insitu.diagnostics.profile_analyses import compute as pa
-
+VARS = ('T', 'S')                           # as profile_analyses.compute (not imported: the tools also run in AWS
+N_BINS = 10242                              # Lambda on a compact bundle, without netCDF4, pandas or cartopy)
 PARTS = ('unsplit', 'anomaly', 'mean')     # the total misfit (not in ECCO's cost); ECCO's anomaly and mean terms
-VARS = pa.VARS
 PEAK_CLUSTER_KM = 600                       # as the explorer's peak tool
 HIGH_Q = 0.9
 
@@ -25,7 +23,28 @@ class ToolError(ValueError):
     """A tool was called with settings the analysis doesn't have; the message goes back to the model."""
 
 
-class Analysis:
+class _Base:
+    """What the tools read. Subclasses: Analysis (a profile-analyze folder, NetCDF) and Bundle (the compact copy the
+    public site's assistant reads, written by bundle.write)."""
+
+    def _check(self, src, ct):
+        if src not in self.sources:
+            raise ToolError(f'unknown obs class {src!r}; the classes are {", ".join(self.sources)}')
+        if ct not in self.cost_types:
+            raise ToolError(f'unknown cost type {ct!r}; the cost types are {", ".join(self.cost_types)}')
+
+    def has(self, src, ct, name):
+        """Whether the class's results have variable ``name``."""
+        return name in self.names(src, ct)
+
+    def get(self, src, ct, name):
+        """Variable ``name`` as an array (ToolError if it is missing)."""
+        if not self.has(src, ct, name):
+            raise ToolError(f'{src} {ct} has no {name} (e.g. no S for XBT)')
+        return self._get(src, ct, name)
+
+
+class Analysis(_Base):
     """One profile-analyze folder: its classes, cost types and saved NetCDF files (read on demand)."""
 
     def __init__(self, analysis_dir, bin_csv=None):
@@ -38,10 +57,8 @@ class Analysis:
 
     def nc(self, src, ct):
         """The open analysis NetCDF of one obs class and cost type (ToolError for unknown names)."""
-        if src not in self.sources:
-            raise ToolError(f'unknown obs class {src!r}; the classes are {", ".join(self.sources)}')
-        if ct not in self.cost_types:
-            raise ToolError(f'unknown cost type {ct!r}; the cost types are {", ".join(self.cost_types)}')
+        import netCDF4
+        self._check(src, ct)
         if (src, ct) not in self._open:
             f = sorted((self.dir / src).glob(f'analysis_{src}_*_{ct}.nc'))
             if not f:
@@ -57,16 +74,77 @@ class Analysis:
         ds = self.nc(self.sources[0], self.cost_types[0])
         return np.asarray(ds['depth_m'][:], float)
 
-    def has(self, src, ct, name):
-        """Whether the class's file has variable ``name``."""
-        return name in self.nc(src, ct).variables
+    @property
+    def years(self):
+        ds = self.nc(self.sources[0], self.cost_types[0])
+        return int(ds.viewer_year0), int(ds.viewer_year0 + ds.viewer_n_blocks - 1)
 
-    def get(self, src, ct, name):
-        """Variable ``name`` of the class's file as an array (ToolError if it is missing)."""
-        ds = self.nc(src, ct)
-        if name not in ds.variables:
-            raise ToolError(f'{src} {ct} has no {name} (e.g. no S for XBT)')
-        return np.asarray(ds[name][:])
+    def names(self, src, ct):
+        return self.nc(src, ct).variables
+
+    def _get(self, src, ct, name):
+        return np.asarray(self.nc(src, ct)[name][:])
+
+    def binlev(self, src, ct, V, core):
+        """(summed cost, data) per (bin 0..N_BINS, level) over all years, from the explorer's sparse sums."""
+        name = f'viewer__{V}__{core}__cell'
+        if not self.has(src, ct, name):
+            raise ToolError(f'{src} {ct} has no {V} data')
+        cell = self._get(src, ct, name).astype(np.int64)
+        s = self._get(src, ct, f'viewer__{V}__{core}__sum').astype(float)
+        n = self._get(src, ct, f'viewer__{V}__{core}__n').astype(float)
+        nd = len(self.depth)
+        idx = ((cell // nd) % (N_BINS + 1)) * nd + cell % nd
+        return (np.bincount(idx, s, (N_BINS + 1) * nd).reshape(N_BINS + 1, nd),
+                np.bincount(idx, n, (N_BINS + 1) * nd).reshape(N_BINS + 1, nd))
+
+    @property
+    def area_names(self):
+        """Each bin's area name (index = bin id - 1; '' if none), as the cost map explorer has them."""
+        return _bin_area_names()
+
+    @property
+    def texts(self):
+        """The report's and the guide's own text (explain)."""
+        return _site_texts()
+
+
+class Bundle(_Base):
+    """The compact copy of an analysis the public assistant reads (bundle.write): ``meta.json`` and one ``.npz`` per
+    obs class and cost type, in a folder or under an S3 prefix (``fetch(name) -> bytes``)."""
+
+    def __init__(self, fetch):
+        self._fetch = fetch
+        m = json.loads(fetch('meta.json'))
+        self.sources, self.cost_types = m['sources'], m['cost_types']
+        self.depth = np.asarray(m['depth'], float)
+        self.years = tuple(m['years'])
+        self.bin_ll = np.asarray(m['bin_ll'], float) if m.get('bin_ll') else None
+        self.area_names = m.get('area_names') or []
+        self.texts = m['texts']
+        self._vars = {tuple(k.split('|')): set(v) for k, v in m['variables'].items()}
+        self._cache = {}
+
+    def _npz(self, src, ct):
+        import io
+        self._check(src, ct)
+        if (src, ct) not in self._cache:
+            self._cache[(src, ct)] = np.load(io.BytesIO(self._fetch(f'{src}__{ct}.npz')))
+        return self._cache[(src, ct)]
+
+    def names(self, src, ct):
+        self._check(src, ct)
+        return self._vars.get((src, ct), set())
+
+    def _get(self, src, ct, name):
+        return self._npz(src, ct)[name]
+
+    def binlev(self, src, ct, V, core):
+        name = f'binlev__{V}__{core}__sum'
+        if not self.has(src, ct, name):
+            raise ToolError(f'{src} {ct} has no {V} data')
+        z = self._npz(src, ct)
+        return z[name].astype(float), z[f'binlev__{V}__{core}__n'].astype(float)
 
 
 def _var(V):
@@ -118,8 +196,7 @@ def list_contents(A):
     """What the analysis has: classes, cost types, variables, depth levels, years."""
     out = {'obs_classes': A.sources, 'cost_types': A.cost_types, 'variables': list(VARS),
            'depth_levels_m': [_r(z, 4) for z in A.depth], 'parts': list(PARTS)}
-    ds = A.nc(A.sources[0], A.cost_types[0])
-    out['years'] = f'{ds.viewer_year0}-{ds.viewer_year0 + ds.viewer_n_blocks - 1}'
+    out['years'] = f'{A.years[0]}-{A.years[1]}'
     return {'result': out, 'views': []}
 
 
@@ -221,16 +298,9 @@ def _bin_cost(A, src, ct, V, part, k):
         n = np.sum(np.isfinite(mt), axis=1).astype(float)
         with np.errstate(invalid='ignore', divide='ignore'):
             return np.where(n > 0, np.nansum(mt, axis=1) / n, np.nan), n
-    ds = A.nc(src, ct)
     core = 'unsplit' if part == 'unsplit' else 'split_own'
-    cell = np.asarray(ds[f'viewer__{V}__{core}__cell'][:], np.int64)
-    s = np.asarray(ds[f'viewer__{V}__{core}__sum'][:], float)
-    n = np.asarray(ds[f'viewer__{V}__{core}__n'][:], float)
-    nd = len(A.depth)
-    lev, b = cell % nd, (cell // nd) % (pa.N_BINS + 1)
-    keep = np.isin(lev, k)
-    tot = np.bincount(b[keep], s[keep], pa.N_BINS + 1)[1:]
-    cnt = np.bincount(b[keep], n[keep], pa.N_BINS + 1)[1:]
+    s, n = A.binlev(src, ct, V, core)
+    tot, cnt = s[1:, k].sum(axis=1), n[1:, k].sum(axis=1)
     with np.errstate(invalid='ignore', divide='ignore'):
         return np.where(cnt > 0, tot / cnt, np.nan), cnt
 
@@ -366,7 +436,7 @@ def peak_attribution(A, src, cost_type, variable='T', part='mean', depth_from=20
         return float(np.mean(val[ok])) if part == 'mean' else float(np.sum(val[ok] * w[ok]) / np.sum(w[ok]))
 
     base = np.nanmean([level_value(i) for i in nbrs]) if nbrs else np.nan
-    keep = np.ones(pa.N_BINS, bool)
+    keep = np.ones(N_BINS, bool)
     for i in [kp, *nbrs]:
         keep &= np.isfinite(vals[i][0]) & (vals[i][1] > 0)
     sp, sb = level_value(kp, keep), np.nanmean([level_value(i, keep) for i in nbrs]) if nbrs else np.nan
@@ -456,6 +526,16 @@ def _bin_area_names():
     return _bin_names() or []
 
 
+@lru_cache(maxsize=1)
+def _site_texts():
+    """The report's and the guide's own text, as plain text: analyses {an: (title, description)}, the terms, and
+    the guide's sections [(key, title, text)] (what explain returns)."""
+    from ecco_insitu.diagnostics.profile_analyses import guide, report
+    return {'analyses': {an: [t, _text(report._ANALYSIS_DESC.get(an, ''))] for an, t in report._ANALYSIS_TITLES.items()},
+            'glossary': _text(report._GLOSSARY_HTML),
+            'guide': [[key, title, _text(body)] for key, title, body in guide.SECTIONS]}
+
+
 def find_region(A, name=None, lon_min=None, lon_max=None, lat_min=None, lat_max=None):
     """(label, bin ids 1-based) of a region: a box if lon/lat are given, else the best match of ``name`` among the
     common ocean regions and Natural Earth's named marine areas."""
@@ -474,7 +554,7 @@ def find_region(A, name=None, lon_min=None, lon_max=None, lat_min=None, lat_max=
             return f'{nm} (a box: {c}–{d}° lat, {a}–{b}° lon)', np.nonzero(_in_box(lo, la, a, b, c, d))[0] + 1
     # a named area: the bins the cost map explorer names after it (each bin carries the name of the smallest Natural
     # Earth marine area containing its center: profile_analyses.viewer._bin_names), so the two always agree
-    names = _bin_area_names()
+    names = A.area_names
     uniq = sorted(set(n for n in names if n))
     best, score = None, 0
     for nm in uniq:
@@ -501,7 +581,7 @@ def region_cost(A, src, cost_type, region=None, variable='T', part='unsplit', de
     k = _levels(A.depth, depth_from, depth_to)
     val, w = _bin_cost(A, src, cost_type, V, part, k)
     ok = np.isfinite(val) & (w > 0)
-    inr = np.zeros(pa.N_BINS, bool); inr[ids - 1] = True
+    inr = np.zeros(N_BINS, bool); inr[ids - 1] = True
     def summ(m):
         m = m & ok
         if not m.any():
@@ -544,26 +624,26 @@ def _text(html):
 def explain(A, topic):
     """The report's own text on an analysis ('01'-'14') or a term: what it shows and how it is computed. Use it for
     any question about what something means, before or instead of computing numbers."""
-    from ecco_insitu.diagnostics.profile_analyses import guide, report
+    T = A.texts
     t = str(topic).strip().lower().replace('analysis', '').strip()
-    if t.isdigit() and f'{int(t):02d}' in report._ANALYSIS_TITLES:
+    if t.isdigit() and f'{int(t):02d}' in T['analyses']:
         an = f'{int(t):02d}'
-        return {'result': {'analysis': an, 'title': report._ANALYSIS_TITLES[an],
-                           'description': _text(report._ANALYSIS_DESC.get(an, ''))},
+        title, desc = T['analyses'][an]
+        return {'result': {'analysis': an, 'title': title, 'description': desc},
                 'views': [{'page': 'report', 'params': {'src': 'PFL', 'an': an},
                            'caption': f'Analysis {an} in the report'}]}
     if t in ('analyses', 'list', 'all'):
-        return {'result': {'analyses': report._ANALYSIS_TITLES}, 'views': []}
+        return {'result': {'analyses': {an: v[0] for an, v in T['analyses'].items()}}, 'views': []}
     if t in ('terms', 'terminology', 'glossary', 'weights', 'sigma', 'σ', 'cost', 'split', 'weight versions'):
-        terms = next(body for key, _, body in guide.SECTIONS if key == 'terms')
-        return {'result': {'report_terminology': _text(report._GLOSSARY_HTML)[:6000], 'guide_terms': _text(terms)[:4000]},
+        terms = next(body for key, _, body in T['guide'] if key == 'terms')
+        return {'result': {'report_terminology': T['glossary'][:6000], 'guide_terms': terms[:4000]},
                 'views': [{'page': 'guide', 'params': {}, 'caption': 'The guide (terms)'}]}
-    for key, title, body in guide.SECTIONS:
+    for key, title, body in T['guide']:
         if t in (key, title.lower()) or t in title.lower():
-            return {'result': {'guide_section': title, 'text': _text(body)[:6000]},
+            return {'result': {'guide_section': title, 'text': body[:6000]},
                     'views': [{'page': 'guide', 'params': {}, 'caption': f'The guide: {title}'}]}
     raise ToolError(f'no text on {topic!r}; topics: an analysis number 01-14, "analyses", "terms", or a guide section: '
-                    + ', '.join(k for k, *_ in guide.SECTIONS))
+                    + ', '.join(k for k, *_ in T['guide']))
 
 
 def open_view(A, page, **params):

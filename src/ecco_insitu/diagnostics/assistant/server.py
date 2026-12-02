@@ -3,9 +3,10 @@
 
 - serves the report site (``assistant.site_dir``) on http://localhost:<port>/, adding the question box
   (widget.js) to each page as it is served (the files, and the published site, are unchanged);
-- answers ``POST /ask`` {"question", "view"}: sends the question to the JPL GenAI Managed API (OpenAI chat format,
-  tool calling) with the tools of :mod:`tools`, runs the tools the model picks on the analysis
-  (``assistant.analysis_dir``), and returns the model's short answer with links to the views behind every number.
+- answers ``POST /ask`` {"question", "view"}: sends the question to the model (``assistant.provider``: Anthropic's
+  API, as the public site's assistant does, or the JPL GenAI Managed API) with the tools of :mod:`tools`, runs the
+  tools the model picks on the analysis (``assistant.analysis_dir``), and returns the model's short answer with
+  links to the views behind every number. The public site's assistant (AWS Lambda) is :mod:`lambda_handler`.
 
 The credential stays here: the page never sees it. Only the question, the page's current view and the tools'
 summary numbers go to the model; no data. ``--offline`` answers without a model (a fixed keyword match to one
@@ -27,7 +28,6 @@ import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from ecco_insitu import config as config_loader
 from ecco_insitu.diagnostics.assistant import tools as T
 
 WIDGET = Path(__file__).with_name('widget.js')   # the question box, added to the pages this server serves
@@ -106,6 +106,71 @@ class Model:
                     continue
                 raise RuntimeError(f'the model service answered {e.code}: {e.read()[:300].decode(errors="replace")}')
         raise RuntimeError('the model service kept refusing (429/503); try again in a minute')
+
+
+class AnthropicModel:
+    """Anthropic's Messages API (the public site's assistant: the user's own account), behind the same ``chat``
+    interface as Model: OpenAI-format messages and tool schemas in, an OpenAI-format response out, so ``answer`` is
+    the same for both. Only the standard library (it also runs in AWS Lambda). 429 / 529 / 5xx are retried."""
+
+    URL = 'https://api.anthropic.com/v1/messages'
+
+    def __init__(self, api_key, model, max_tokens=1200):
+        self.key, self.model, self.max_tokens = api_key, model, max_tokens
+
+    @staticmethod
+    def _to_anthropic(messages, tools):
+        system = '\n\n'.join(m['content'] for m in messages if m['role'] == 'system')
+        out = []
+        for m in messages:
+            if m['role'] == 'system':
+                continue
+            if m['role'] == 'tool':                   # tool results go back as a user turn (merged when consecutive)
+                block = {'type': 'tool_result', 'tool_use_id': m['tool_call_id'], 'content': m['content']}
+                if out and out[-1]['role'] == 'user' and isinstance(out[-1]['content'], list):
+                    out[-1]['content'].append(block)
+                else:
+                    out.append({'role': 'user', 'content': [block]})
+            elif m['role'] == 'assistant':
+                blocks = [{'type': 'text', 'text': m['content']}] if m.get('content') else []
+                for c in m.get('tool_calls') or []:
+                    blocks.append({'type': 'tool_use', 'id': c['id'], 'name': c['function']['name'],
+                                   'input': json.loads(c['function'].get('arguments') or '{}')})
+                out.append({'role': 'assistant', 'content': blocks})
+            else:
+                out.append({'role': 'user', 'content': m['content']})
+        tl = [{'name': t['function']['name'], 'description': t['function']['description'],
+               'input_schema': t['function']['parameters']} for t in tools]
+        return system, out, tl
+
+    @staticmethod
+    def _to_openai(r):
+        text = ''.join(b.get('text', '') for b in r.get('content', []) if b['type'] == 'text')
+        calls = [{'id': b['id'], 'type': 'function', 'function': {'name': b['name'], 'arguments': json.dumps(b['input'])}}
+                 for b in r.get('content', []) if b['type'] == 'tool_use']
+        u = r.get('usage', {})
+        msg = {'role': 'assistant', 'content': text or None}
+        if calls:
+            msg['tool_calls'] = calls
+        return {'choices': [{'message': msg}], 'usage': {'prompt_tokens': u.get('input_tokens'),
+                                                         'completion_tokens': u.get('output_tokens')}}
+
+    def chat(self, messages, tools):
+        system, msgs, tl = self._to_anthropic(messages, tools)
+        body = json.dumps({'model': self.model, 'max_tokens': self.max_tokens, 'system': system,
+                           'messages': msgs, 'tools': tl}).encode()
+        for attempt in range(5):
+            req = urllib.request.Request(self.URL, data=body, method='POST', headers={
+                'content-type': 'application/json', 'x-api-key': self.key, 'anthropic-version': '2023-06-01'})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return self._to_openai(json.loads(r.read()))
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 500, 502, 503, 529) and attempt < 4:
+                    time.sleep(2 ** attempt)
+                    continue
+                raise RuntimeError(f'the model service answered {e.code}: {e.read()[:300].decode(errors="replace")}')
+        raise RuntimeError('the model service is busy; try again in a minute')
 
 
 def _from_env(cfg):
@@ -295,6 +360,7 @@ def cli(argv=None):
                                             '(settings: the assistant section; docs/planning/llm_assistant.md).')
     p.add_argument('--offline', action='store_true', help='no model: a fixed keyword match to one tool (for testing)')
     p.add_argument('--ask', metavar='QUESTION', help='answer one question in the terminal and exit (no server)')
+    from ecco_insitu import config as config_loader      # here, not at the top: the Lambda has no yaml
     config_loader.add_arguments(p)
     a = p.parse_args(argv)
     cfg = config_loader.from_args(a)
