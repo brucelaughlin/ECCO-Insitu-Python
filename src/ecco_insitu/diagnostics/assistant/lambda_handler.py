@@ -4,7 +4,9 @@ The public site's assistant: an AWS Lambda function behind the site's CloudFront
 - ``GET /api/status``: {"ok", "model", "notice", "bin_viewer"}; the question box appears only when this answers;
 - ``POST /api/ask`` {"question", "view"}: :func:`server.answer` with Anthropic's API on the compact bundle
   (:mod:`bundle`) of the published analysis, with the limits below; every question is logged (one JSON line in the
-  function's CloudWatch log, which is private: ``aws logs tail /aws/lambda/<function>``).
+  function's CloudWatch log, which is private: ``aws logs tail /aws/lambda/<function>``). Questions no tool could
+  answer (the model's "[unanswered: ...]" mark) or whose tools failed also get a ``wish`` line: the list of what
+  users asked for that the site doesn't have (``ecco-insitu assistant-wishes``).
 
 Settings (the function's environment): ``BUNDLE`` (s3://bucket/prefix of the bundle), ``KEY_PARAM`` (the SSM SecureString holding the Anthropic API key), ``MODEL``, ``BIN_VIEWER`` (the
 data viewer's address, for links), ``PER_VISITOR_HOUR``, ``PER_DAY`` (questions; the counts live in the warm
@@ -111,7 +113,12 @@ def handler(event, context):
         rec['error'] = f'{type(e).__name__}: {e}'[:500]
         _log(rec)
         return _resp(502, {'error': 'The assistant could not answer just now; please try again later.'})
-    rec.update(answer=out.get('answer'), usage=out.get('usage'), seconds=round(time.time() - t, 1))
+    rec.update(answer=out.get('answer'), usage=out.get('usage'), seconds=round(time.time() - t, 1),
+               unanswered=out.get('unanswered'),
+               errors=[c['error'] for c in out.get('tool_calls', []) if c.get('error')] or None)
     _log(rec)
+    if rec['unanswered'] or rec['errors']:       # a separate line, so the wish list is one search away
+        print(json.dumps({'wish': {'t': rec['t'], 'question': q, 'wanted': rec['unanswered'], 'errors': rec['errors']}}))
     out.pop('usage', None)
+    out.pop('unanswered', None)
     return _resp(200, out)

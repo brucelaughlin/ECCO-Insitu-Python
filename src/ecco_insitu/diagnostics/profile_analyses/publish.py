@@ -8,8 +8,9 @@ repository never grows. It holds:
 - ``index.html``: forwards to the first report's Analyses page (with a plain list of links for browsers that don't);
 - ``<report name>/``: each Analyses site (``profile-report --site`` folders: the pages, ``figures/`` and
   ``viewer/index.json``). The cost map explorer's data (``viewer/*.bin``, ``grid.json``) go to
-  ``<s3_bucket>/reports/<report name>/<build version>/`` and ``viewer/index.json`` gets ``data_url`` pointing there
-  through CloudFront: a folder per build, so a page never mixes cached files of two builds;
+  ``<s3_bucket>/reports/<report name>/<content version>/`` (named after their content, marked immutable, uploaded
+  only if that folder doesn't exist yet) and ``viewer/index.json`` gets ``data_url`` pointing there through
+  CloudFront: a folder per content, so a page never mixes cached files of two builds;
 - ``bin_viewer/<run name>/``: the in situ data viewer's page (``index.html``, ``vendor/`` and a stub ``index.json``
   holding ``data_url``) from a data viewer folder whose data were already uploaded with
   ``python -m ecco_insitu.diagnostics.bin_viewer.export --out <folder> --s3 ...`` (docs/bin_viewer.md);
@@ -49,19 +50,42 @@ def _aws_env(profile):
     return dict(os.environ, **({'AWS_PROFILE': profile} if profile else {}))
 
 
+# the explorer's data files never change once uploaded (each content has its own folder), so browsers and CloudFront
+# may keep them for a year without asking again
+IMMUTABLE = 'public, max-age=31536000, immutable'
+
+
+def _content_version(vdir):
+    """A name for the explorer's data from their content (not the build time): a publish whose data are unchanged
+    reuses the same S3 folder, so nothing is uploaded again and CloudFront's and browsers' copies stay valid."""
+    import hashlib
+    h = hashlib.sha256()
+    for f in sorted(vdir.iterdir()):
+        if f.is_file() and f.name != 'index.json':
+            h.update(f.name.encode())
+            with open(f, 'rb') as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b''):
+                    h.update(chunk)
+    return 'c' + h.hexdigest()[:16]
+
+
 def _upload_explorer_data(site, work_site, bucket, url, profile, dry_run):
-    """Upload ``site``'s explorer data to S3 and leave in ``work_site`` (the copy to publish) only an index.json
-    pointing at them."""
+    """Upload ``site``'s explorer data to S3 (into a folder named after their content, marked immutable) and leave
+    in ``work_site`` (the copy to publish) only an index.json pointing at them."""
     vdir = site / 'viewer'
     index = json.loads((vdir / 'index.json').read_text())
+    index['version'] = _content_version(vdir)          # also the page's ?v= tag for these files
     dest = f'{bucket.rstrip("/")}/reports/{site.name}/{index["version"]}'
-    subprocess.run(['aws', 's3', 'sync', str(vdir), dest, '--exclude', 'index.json', '--only-show-errors',
-                    *(['--dryrun'] if dry_run else [])], check=True, env=_aws_env(profile))
+    have = subprocess.run(['aws', 's3', 'ls', dest + '/grid.json'], capture_output=True, env=_aws_env(profile)).returncode == 0
+    if not have:
+        subprocess.run(['aws', 's3', 'sync', str(vdir), dest, '--exclude', 'index.json', '--only-show-errors',
+                        '--cache-control', IMMUTABLE, *(['--dryrun'] if dry_run else [])], check=True, env=_aws_env(profile))
     index['data_url'] = f'{url.rstrip("/")}/reports/{site.name}/{index["version"]}/'
     shutil.rmtree(work_site / 'viewer')
     (work_site / 'viewer').mkdir()
     (work_site / 'viewer' / 'index.json').write_text(json.dumps(index, separators=(',', ':')))
-    print(f'{site.name}: explorer data -> {dest} ({sum(f.stat().st_size for f in vdir.iterdir()) / 1e6:.0f} MB)')
+    size = sum(f.stat().st_size for f in vdir.iterdir()) / 1e6
+    print(f'{site.name}: explorer data -> {dest} ({size:.0f} MB{", already there: not uploaded" if have else ""})')
 
 
 def _add_bin_viewer(folder, work):

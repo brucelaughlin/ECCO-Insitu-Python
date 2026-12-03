@@ -82,6 +82,8 @@ COMMANDS = {
                         'publish profile-report --site folders to GitHub Pages (gh-pages branch)'),
     'assistant': ('ecco_insitu.diagnostics.assistant.server', 'cli',
                   '[prototype] ask-a-question assistant: local server for the report site'),
+    'assistant-wishes': ('ecco_insitu.diagnostics.assistant.wishes', 'cli',
+                         "what the public site's visitors asked the assistant for that it couldn't answer"),
 }
 
 

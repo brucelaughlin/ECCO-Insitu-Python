@@ -1107,11 +1107,14 @@ def publish_s3(out, bucket, url, profile=None, dry_run=False):
     bucket, url = bucket.rstrip('/'), url.rstrip('/')
     env = dict(os.environ, **({'AWS_PROFILE': profile} if profile else {}))   # this CLI takes no --profile before 's3'
     aws = lambda *args: subprocess.run(['aws', *args, '--only-show-errors'], check=True, env=env)
-    sync = lambda src, dst: aws('s3', 'sync', str(src), dst, *(['--dryrun'] if dry_run else []))
+    # data files keep their names between exports, so they are cached for a day (not forever): a re-export shows
+    # within a day, and visitors don't download the same files again on every visit
+    day = ('--cache-control', 'public, max-age=86400')
+    sync = lambda src, dst: aws('s3', 'sync', str(src), dst, *day, *(['--dryrun'] if dry_run else []))
     ip = out / 'index.json'
     index = json.loads(ip.read_text())
     aws('s3', 'sync', str(out), f'{bucket}/{out.name}', '--exclude', 'index.html', '--exclude', 'vendor/*',
-        '--exclude', 'index.json', *(['--dryrun'] if dry_run else []))
+        '--exclude', 'index.json', *day, *(['--dryrun'] if dry_run else []))
     index['data_url'] = f'{url}/{out.name}'
     if (out / 'detail').is_dir():
         n = {c.name: len(list(c.glob('c*.bin'))) for c in (out / 'detail').iterdir() if c.is_dir()}

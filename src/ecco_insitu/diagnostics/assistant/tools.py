@@ -495,6 +495,8 @@ def observation_counts(A, src, variable='T', depth_from=0, depth_to=6000):
 OCEAN_REGIONS = [
     ('eastern tropical Pacific', ('east pacific', 'eastern pacific', 'east tropical pacific'), -140, -70, -20, 20),
     ('western tropical Pacific', ('west pacific', 'western pacific', 'warm pool'), 120, -170, -20, 20),
+    ('central tropical Pacific', ('central pacific', 'mid pacific', 'middle of the pacific', 'central equatorial pacific',
+                                  'mid tropical pacific'), 160, -120, -20, 20),
     ('tropical Pacific', ('equatorial pacific',), 120, -70, -20, 20),
     ('North Pacific', ('north pacific',), 120, -100, 20, 66),
     ('South Pacific', ('south pacific',), 145, -70, -60, -20),

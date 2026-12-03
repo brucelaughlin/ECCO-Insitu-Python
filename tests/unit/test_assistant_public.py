@@ -76,3 +76,16 @@ def test_handler_refuses_callers_without_the_origin_secret(monkeypatch):
     assert L.handler(_event('/api/status'), None)['statusCode'] == 403
     ev = _event('/api/status'); ev['headers'] = {'x-origin-verify': 's3cret'}
     assert L.handler(ev, None)['statusCode'] == 200
+
+
+def test_unanswered_mark_is_removed_and_reported():
+    text, wish = server._unanswered('The site has no such plot.\n[unanswered: time series of obs and model in one bin]')
+    assert text == 'The site has no such plot.' and wish == 'time series of obs and model in one bin'
+    assert server._unanswered('A normal answer.') == ('A normal answer.', None)
+
+
+def test_named_regions_are_fixed_boxes():
+    from ecco_insitu.diagnostics.assistant import tools
+    names = {nm for nm, *_ in tools.OCEAN_REGIONS}
+    alias = {a: nm for nm, al, *_ in tools.OCEAN_REGIONS for a in al}
+    assert alias['mid pacific'] == alias['central pacific'] == 'central tropical Pacific' in names

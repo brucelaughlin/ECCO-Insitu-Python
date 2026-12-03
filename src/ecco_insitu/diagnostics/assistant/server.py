@@ -62,6 +62,11 @@ Rules:
   D m is about the same as just above and below (X against Y), so the bump comes from which places are averaged at
   each depth (N % of the jump): many places have no data deeper down" (or the reverse: "Over the P places ..., the
   fit really is worse at D m (X against Y): N % of the jump is a worse fit at D m"), then the numbers over all places.
+- If no tool can answer the question (a feature, a calculation or a view the site doesn't have), say so in one
+  sentence, suggest the closest page, and end your answer with the line "[unanswered: <what the user wanted, in a few
+  words>]". The site's builders read these to add what users ask for; the line is removed before the user sees it.
+- For a region named in words, pass the name as the user wrote it (e.g. "mid Pacific") and never make up a lon/lat
+  box for it: the same name must always give the same region. Use a box only when the user gives coordinates.
 - Don't describe the links; the page shows them under your answer."""
 
 
@@ -209,8 +214,9 @@ def answer(A, model, question, view=None, max_rounds=6, log=None):
         tc = msg.get('tool_calls') or []
         messages.append({k: v for k, v in msg.items() if k in ('role', 'content', 'tool_calls') and v is not None})
         if not tc:
-            return {'answer': (msg.get('content') or '').strip(), 'views': _dedupe(views), 'tool_calls': calls,
-                    'notice': AI_NOTICE, 'usage': r.get('usage')}
+            text, wish = _unanswered(msg.get('content') or '')
+            return {'answer': text, 'views': _dedupe(views), 'tool_calls': calls, 'notice': AI_NOTICE,
+                    'usage': r.get('usage'), 'unanswered': wish}
         for c in tc:
             name = c['function']['name']
             try:
@@ -225,6 +231,15 @@ def answer(A, model, question, view=None, max_rounds=6, log=None):
             messages.append({'role': 'tool', 'tool_call_id': c['id'], 'content': json.dumps(res)})
     return {'answer': 'I could not finish within the allowed number of steps; try a narrower question.',
             'views': _dedupe(views), 'tool_calls': calls, 'notice': AI_NOTICE}
+
+
+def _unanswered(text):
+    """(the answer without its "[unanswered: ...]" line, what the user wanted or None): the model marks questions no
+    tool could answer, so the log shows what users ask for that the site doesn't have yet."""
+    m = re.search(r'\[unanswered:\s*([^\]]*)\]\s*$', text.strip())
+    if not m:
+        return text.strip(), None
+    return text.strip()[:m.start()].strip(), m.group(1).strip() or 'unspecified'
 
 
 def _dedupe(views):
