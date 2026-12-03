@@ -1,3 +1,31 @@
+# HANDOFF
+
+## RESUME HERE (2026-12-03, evening)
+
+Done 2026-12-02/03 (commits up to df40d42, not pushed: run `git push`):
+- Assistant LIVE on the public site (Lambda `ecco-insitu-assistant` behind CloudFront `/api/*`; ops notes in
+  docs/planning/llm_assistant.md). Fixed: "mid Pacific" is now one fixed box; unanswered questions are marked;
+  `ecco-insitu assistant-wishes` lists them (`--all` for every question). Redeployed and tested.
+- Site root forwards to the Analyses; "Cost chapter (PDF)" in every top bar; PDF links open in a new tab.
+- Cost chapter: Appendices C (chi-squared) and D (adjoint / mid-run data); Proposition 10 (what each term
+  measures); analysis 05 offset-per-datum line. Live.
+- Speed: explorer data now in a content-named S3 folder marked immutable; data viewer files cached 1 day.
+  A publish applying this was running at the end of the session (log: $CLAUDE_JOB_DIR/tmp/publish_1203.log). If
+  unsure, rerun: `AWS_PROFILE=ecco-site ecco-insitu publish-reports docs/reports/profile_report_20261027_142247
+  --bin-viewer-folder ~/ecco/yip/bin_viewer_data/run_20261027_142247`, then check that
+  `<data_url>PFL__vs_V4r6.bin` has `cache-control: public, max-age=31536000, immutable`. The data viewer's files
+  get their header at the next data-viewer export.
+- PDFs: ~/ecco/yip/docs_exports/hosting_overview/hosting_overview.pdf (for the boss: AWS/CloudFront setup, now with
+  a "why slow" section); ~/ecco/yip/docs_exports/project_overview/project_overview.pdf.
+
+Waiting on the user:
+- Deleting the 9 old explorer folders in s3://ecco-insitu-site/reports/profile_report_20261027_142247/ (all except
+  the one in the live index.json's data_url) plus bin_viewer_test/ and hello.txt: the user must name them to approve.
+- The meeting's requests and the ECCO-Globe move: plan in docs/planning/ecco_globe_and_requests_20261203.md (per-bin
+  obs+model time series; astropy LombScargle for a smooth seasonal fit; skills; how our layers fit ECCO-Globe).
+  Next decision: start the fork and the per-bin time series?
+- GitHub About box on brucelaughlin/ecco-insitu (website link), by hand.
+
 # Handoff Context — ECCO-Insitu-Python
 
 ## ⟶ RESUME HERE (2026-11-30) — the latest state; the sections below are older
@@ -26,7 +54,7 @@ Old saved analysis folders have the old prefixes and can't be replotted with thi
 - **Analysis 05** (was 09) retitled: it shows only the ECCO anomaly term and the total misfit (true weights).
 - **Cost chapter:** Section 4's cross term is Proposition 4 (when it vanishes; its measured size mixed with the
   arithmetic/harmonic-mean difference, 0.4–4.7 %; no independence claim); Section 5's Var b = Var ε̄ is
-  Proposition 5, cited where used; Section 8 and Appendix B have analysis 04 and the new numbers; Appendix B
+  Proposition 6 (Proposition 5 is now the expected cross term, 2026-12-01), cited where used; Section 8 and Appendix B have analysis 04 and the new numbers; Appendix B
   follows the tabs. Copy before: `bookmark_20261130/`.
 - **Not yet published (2026-11-30):** the AWS session had expired (`aws login --profile ecco-site`, then
   `AWS_PROFILE=ecco-site ecco-insitu publish-reports docs/reports/profile_report_20261027_142247 --bin-viewer-folder
