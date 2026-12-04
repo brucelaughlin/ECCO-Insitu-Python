@@ -8,7 +8,7 @@ for it yet.
 | # | Task | Command | Status |
 |---|---|---|---|
 | 1 | Model output (MDS) → NetCDF | `ecco-insitu mds-to-nc` | **working**, verified bit-identical to the MATLAB |
-| 2 | Monthly-mean model fields → `prof_Vestim` | (planned) | **not started**, waiting for monthly-mean fields |
+| 2 | Monthly-mean model fields → `prof_Vestim` | `ecco-insitu monthly-estim` | **working**, used in production for V4r6 and V5r1 |
 | 3 | Offline cost, exactly as the model | `ecco-insitu model-cost`, `model-cost-bars` | **working**, reproduces the v4r6 bars; final check against a model log pending |
 
 The order chosen was 1 → 3 → 2: (1) was quick, and (3) can be checked against the model straight
@@ -42,25 +42,31 @@ fields, so it doesn't apply to these files.
 `prof_Sestim` are **identical** to the MATLAB `_model.nc` files. Six datasets have a few profiles
 with no model record (180 in all).
 
-## 2. Monthly means → `prof_Vestim` (planned)
+## 2. Monthly means → `prof_Vestim` (`ecco-insitu monthly-estim`)
 
-**The task:** from the monthly-mean fields of an ECCO solution (from a run first; PO.DAAC as a next
-step), in one command, put the model values at each profile into `prof_Vestim`. It's for cost
-checks, so time precision isn't critical.
+**The task:** from the monthly-mean fields of an ECCO solution, in one command, put the model
+values at each profile into `prof_Vestim`. It's for cost checks, so time precision isn't critical.
 
-**Plan:**
+**What it does:**
 
-- **Horizontal:** the chain uses nearest neighbor (all `prof_interp_weights` are 1), so each
-  profile is one LLC90 cell. Profiles map to cells of the compact LLC90 grid by their stored
-  `prof_interp_lon` / `prof_interp_lat`; this matched every profile tested.
-- **Vertical:** linear interpolation from model levels to the profile depths, following the model's
-  `profiles_interp.F`, which has been read.
-- **Time:** the profile's month (optionally interpolating between months). The model itself samples
-  daily averages, so this will differ somewhat from a run's `.equi` values. That's fine for cost
-  checks, and will be stated in the output metadata.
-- **Check:** compare with the iter47 `prof_Testim`; close, but not identical.
+- **Horizontal:** nearest neighbor — each profile maps to one LLC cell via its stored
+  `prof_interp_lon` / `prof_interp_lat`.
+- **Vertical:** linear interpolation from model levels to the profile depths, following
+  `profiles_interp.F`.
+- **Time:** the profile's month. This differs somewhat from a run's `.equi` values (which use daily
+  averages); that's expected and is noted in the output metadata.
+- Supports LLC90 (V4r6) and LLC270 (V5r1); grid and time range are read from the MDS `.meta` headers.
 
-**Waiting for:** monthly-mean T/S fields from a run (MDS `.data`/`.meta`).
+**Usage:**
+
+```bash
+ecco-insitu monthly-estim \
+    --theta <THETA_mon_mean dir> --salt <SALT_mon_mean dir> \
+    --run <run>/yearly --out <output dir>
+```
+
+**Verified:** `prof_Testim` values are close but not identical to iter47's `.equi` values, as
+expected. Used in production for V4r6 and V5r1 analyses.
 
 ## 3. Offline cost (`ecco-insitu model-cost`)
 
@@ -103,15 +109,13 @@ counts and the three costs. `ecco-insitu model-cost-versions` plots it by type, 
 or depth band, for one run or several side by side. It works on this package's files (`sf_T`,
 `sf_S`) and on older files such as v4r6's (one `prof_spatial_scaling_factor`).
 
-First use: the v4r6 vs 20261021 comparison in
-`/Users/brucel/ecco/yip/cost_comparisons/v4r6_vs_20261021_weights/FINDINGS.md`.
 
 `ecco-insitu model-cost-bars` draws the team's bar plots from one or more `cost_summary.json`
 files (old vs new).
 
 ## To do before these leave "work in progress"
 
-- [ ] Task 2 (monthly means).
-- [ ] Task 3: check against a model run's own cost output.
+- [x] Task 2 (monthly means): done, used in production.
+- [ ] Task 3: check against a model run's own cost output (STDOUT `cost_profiles(...)=` lines or the `costfunction` file).
 - [ ] Regression tests with small fixtures (a few tiles of `.equi.data`; a small cost case).
 - [ ] Settings in `defaults.yaml` where useful (e.g. `profiles_mean_indsamples`).
