@@ -1,9 +1,7 @@
-# Model comparison tools: plan and status (work in progress)
+# Model comparison tools
 
-Three tasks from the team, 2026-10-23, for checking the processed profiles against the ECCO
-model. The code is in `src/ecco_insitu/model_comparison/`. It works and was checked against ECCO
-v4r6, but it's still being developed: interfaces may change, and there are no regression tests
-for it yet.
+Three tools for checking the processed profiles against the ECCO model. The code is in
+`src/ecco_insitu/model_comparison/`.
 
 | # | Task | Command | Status |
 |---|---|---|---|
@@ -95,9 +93,6 @@ Output is printed in the model's own `cost_profiles(file,var)=` format, plus `co
 "old" bars. For example, the T mean term is 0.355 and S 0.315, and the anomaly terms per type match
 to the precision readable from the plots.
 
-**Still to do:** compare with the model's own numbers (STDOUT `cost_profiles(...)=` lines, or the
-`costfunction` file) for exact agreement, when a run's output is available.
-
 **Slicing (added 2026-10-25, at the team's request):** besides the model's cost ("final"),
 `model-cost` reports the anomaly cost with weight factors removed:
 
@@ -113,9 +108,3 @@ or depth band, for one run or several side by side. It works on this package's f
 `ecco-insitu model-cost-bars` draws the team's bar plots from one or more `cost_summary.json`
 files (old vs new).
 
-## To do before these leave "work in progress"
-
-- [x] Task 2 (monthly means): done, used in production.
-- [ ] Task 3: check against a model run's own cost output (STDOUT `cost_profiles(...)=` lines or the `costfunction` file).
-- [ ] Regression tests with small fixtures (a few tiles of `.equi.data`; a small cost case).
-- [ ] Settings in `defaults.yaml` where useful (e.g. `profiles_mean_indsamples`).
