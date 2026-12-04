@@ -6,6 +6,9 @@ Argo, MEOP seal tags, ITP) through quality control, comparison with a monthly cl
 uncertainty assignment and spatial scaling, and packs them into the profile files the ECCO ocean
 state estimate (MITgcm ``profiles`` package) reads.
 
+The processed profiles are analyzed and visualized in the
+`ECCO in-situ analysis site <https://brucelaughlin.github.io/ecco-insitu/>`_.
+
 .. important::
 
    **You don't need a climatology already.** The chain compares every profile with a monthly
@@ -33,7 +36,6 @@ state estimate (MITgcm ``profiles`` package) reads.
    outputs
    diagnostics
    steps
-   model_comparison
 
 .. toctree::
    :maxdepth: 1
