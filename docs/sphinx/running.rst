@@ -35,6 +35,8 @@ All commands
 
 ``ecco-insitu <command> --help`` shows each command's options.
 
+*Chain:*
+
 =======================  =====================================================================
 ``run``                  the whole chain (steps 01–13)
 ``steps``                steps 01–10 only (:mod:`ecco_insitu.pipeline`)
@@ -44,16 +46,30 @@ All commands
 ``optimize``             the step 13 packing program with all its options (:mod:`ecco_insitu.packing`)
 ``validate``             check input files, or a climatology, against the contract
 ``climatology``          check / ``--build`` / ``--prebake`` the climatology
+``wod-flags``            check / ``--download`` / ``--build`` the WOD quality-flag files
 ``config``               print the merged settings
+``csv-to-nc``            convert WOD CSV exports to NetCDF
+``provenance``           check a run against the code and inputs it used
+=======================  =====================================================================
+
+*Checks and reports:*
+
+=======================  =====================================================================
 ``check-files``          is a run complete and well-formed?
 ``check-arrays``         are the step 13 files a faithful repacking?
 ``check-qc``             slower scientific checks
 ``report-counts``        profile counts report
 ``report-costs``         cost report
 ``report-scaling``       step 11 figures
-``csv-to-nc``            convert WOD CSV exports to NetCDF
-``mds-to-nc``            *work in progress:* model equivalents (``.equi.data``) to NetCDF
-``model-cost``           *work in progress:* offline profile cost, as ECCO v4r6
-``model-cost-bars``      *work in progress:* cost bar charts
-``model-cost-versions``  *work in progress:* cost with γ / spatial scaling removed, by type, year, ...
+``bin-viewer``           geodesic bin viewer: data, page, upload
+=======================  =====================================================================
+
+*Analysis site* (see :doc:`diagnostics`):
+
+=======================  =====================================================================
+``monthly-estim``        model T/S equivalents from monthly-mean MDS fields
+``profile-analyze``      T/S profiles and cost distributions, per obs class
+``profile-compare``      overlay comparison of multiple ``profile-analyze`` outputs
+``profile-report``       compile figures into HTML + PDF; ``--site`` adds the interactive viewer
+``publish-reports``      publish report sites to GitHub Pages
 =======================  =====================================================================

@@ -22,16 +22,13 @@ settings accepts ``--config FILE`` and ``--set key=value``.
 ``report-costs``            diagnostics: cost report
 ``report-scaling``          diagnostics: step 11 figures
 ``csv-to-nc``               convert WOD CSV exports to MITprof NetCDF
-``mds-to-nc``               *work in progress:* model equivalents to NetCDF
-``model-cost``              *work in progress:* offline profile cost (ECCO v4r6)
-``model-cost-bars``         *work in progress:* cost bar charts
-``model-cost-versions``     *work in progress:* cost with gamma / spatial scaling removed
-``profile-analyze``         T/S profiles and cost distributions per obs class (NetCDF + figures)
-``profile-compare``         overlay comparison of multiple profile-analyze outputs
-``profile-report``          compile profile-analyze/compare figures into HTML + PDF
-``publish-reports``         publish report sites to GitHub Pages (the gh-pages branch)
 ``provenance``              check a run against the code and inputs it was made from
 ``bin-viewer``              geodesic bin viewer: data, page, upload
+``monthly-estim``           model T/S equivalents from monthly-mean MDS fields
+``profile-analyze``         T/S profiles and cost distributions per obs class (NetCDF + figures)
+``profile-compare``         overlay comparison of multiple profile-analyze outputs
+``profile-report``          compile profile-analyze/compare figures into HTML + PDF; ``--site`` adds the interactive viewer
+``publish-reports``         publish report sites to GitHub Pages (the gh-pages branch)
 ``assistant``               *prototype:* ask-a-question assistant (local server for the report site)
 ==========================  =============================================================
 """
@@ -63,9 +60,9 @@ COMMANDS = {
     'mds-to-nc': ('ecco_insitu.model_comparison.mds_to_nc', 'cli',
                   '[work in progress] model equivalents (*.equi.data) to NetCDF'),
     'monthly-estim': ('ecco_insitu.model_comparison.monthly_estim', 'cli',
-                      '[work in progress] approximate prof_Vestim from monthly-mean model fields'),
+                      'model T/S equivalents (prof_Vestim) from monthly-mean MDS fields'),
     'cf-estim': ('ecco_insitu.model_comparison.cf_estim', 'cli',
-                 '[work in progress] approximate prof_Vestim from monthly CF NetCDF on a regular lon/lat grid'),
+                 'model T/S equivalents from monthly CF NetCDF on a regular lon/lat grid'),
     'model-cost': ('ecco_insitu.model_comparison.cost', 'cli',
                    '[work in progress] offline profile cost as ECCO v4r6 cost_profiles.F'),
     'model-cost-bars': ('ecco_insitu.model_comparison.cost_bars', 'cli',

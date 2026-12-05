@@ -154,6 +154,49 @@ Also run by `ecco-insitu run --plots`.
 ecco-insitu report-scaling <run_dir> [--window monthly|10day] [--dpi 150]
 ```
 
+## Analysis site: `profile-analyze` → `profile-report` → deploy
+
+These commands build the interactive cost explorer site at
+<https://brucelaughlin.github.io/ecco-insitu/>.
+
+**Step 1 — model equivalents** (once per model version, or when the model changes):
+```bash
+ecco-insitu monthly-estim --model V4r6 --estim_dir /path/to/monthly_mds
+ecco-insitu monthly-estim --model V5r1 --estim_dir /path/to/monthly_mds
+```
+Reads monthly-mean MDS fields and writes `prof_Vestim` (model T/S at each profile
+location and depth) into NetCDF files alongside the yearly processed profiles.
+
+**Step 2 — compute analyses** (after every chain run):
+```bash
+ecco-insitu profile-analyze <run_dir> [--estim_dir <dir>] [-n 8]
+```
+Reads the yearly files from `<run_dir>/yearly/`, computes cost distributions,
+per-geodesic-bin statistics, per-bin time series, and LombScargle seasonal fits,
+and writes one NetCDF + figures folder per obs class under `<run_dir>/analysis_<ts>/`.
+
+**Step 3 — build the report site**:
+```bash
+ecco-insitu profile-report --inputs <run_dir>/analysis_<ts> \
+    --site <site_dir> [--title "V5r1 2026-11"]
+```
+Compiles all figures into an HTML + PDF report and writes the interactive viewer
+files (map explorer, per-bin panels) under `<site_dir>/viewer/`.
+
+**Step 4 — publish**:
+```bash
+ecco-insitu publish-reports <site_dir>
+```
+Pushes `<site_dir>` to the `gh-pages` branch of the analysis repository. The site
+goes live at the URL set in the analysis repository's GitHub Pages settings.
+Alternatively, sync `<site_dir>` to S3 for the CloudFront-served version.
+
+**Overlay comparison** (optional — compare two runs or two models side by side):
+```bash
+ecco-insitu profile-compare --inputs <analysis_A> <analysis_B> --out <compare_dir>
+ecco-insitu profile-report --inputs <compare_dir> --site <site_dir>
+```
+
 ## Helper modules (`src/ecco_insitu/diagnostics/`)
 
 | Module | Used by |
@@ -161,6 +204,5 @@ ecco-insitu report-scaling <run_dir> [--window monthly|10day] [--dpi 150]
 | `common.py` | paths, latest-run selection, source/subtype parsing, geodesic bin lookup and map rasters (both reports) |
 | `counts_index.py`, `counts_timeseries.py`, `counts_maps.py` | `ecco-insitu report-counts` (scan → per-profile index; time-series figures; maps) |
 | `costs_compute.py`, `costs_report.py` | `ecco-insitu report-costs` (compute + store costs; figures, HTML, PDF) |
-
-The interactive map app (`app_profile_map.py`) and the Argo bin-occupancy plots
-(`plot_bin_occupancy_per_month.py`) are in `profile_analysis/`.
+| `profile_analyses/compute.py` | `ecco-insitu profile-analyze` |
+| `profile_analyses/viewer.py`, `viewer.html` | `ecco-insitu profile-report --site` (interactive map explorer) |

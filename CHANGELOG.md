@@ -46,14 +46,11 @@ since those changes need the regression reference regenerated on purpose
   10 questionable values at 3000 m (two ships, 1994–95) and nothing else.
 
 
-### Added (work in progress)
-- `src/ecco_insitu/model_comparison/` (`docs/model_comparison.md`): `ecco-insitu mds-to-nc` (model
-  equivalents `.equi.data` → NetCDF, bit-identical to MITprof_gcm2nc.m on v4r6 iter47),
-  `ecco-insitu model-cost` (offline cost as ECCO v4r6 `cost_profiles.F`) and `model-cost-bars`.
-  Monthly means → `prof_Vestim` is planned.
-- `ecco-insitu model-cost` also reports the anomaly cost with the spatial scaling factor and γ
-  removed, and writes `cost_breakdown.csv` (by variable, file, year, latitude band, depth band);
-  `ecco-insitu model-cost-versions` plots it. The model's own cost ("final") is unchanged.
+### Added (internal / not part of the main workflow)
+- `src/ecco_insitu/model_comparison/mds_to_nc.py`: `ecco-insitu mds-to-nc` — model
+  equivalents `.equi.data` → NetCDF, bit-identical to MITprof_gcm2nc.m on v4r6 iter47.
+- `ecco-insitu model-cost` (offline cost as ECCO v4r6 `cost_profiles.F`), `model-cost-bars`,
+  and `model-cost-versions` (cost breakdown by type, year, latitude band, depth band).
 
 ### Changed
 - Every NetCDF file the chain writes (yearly, step 11, step 13) has the global attribute

@@ -109,14 +109,23 @@ Diagnostics
    diagnostics.counts_maps
    diagnostics.counts_timeseries
 
-Model comparison (work in progress)
------------------------------------
+Analysis site
+-------------
+
+.. autosummary::
+   :toctree: generated
+
+   diagnostics.profile_analyses.compute
+   diagnostics.profile_analyses.viewer
+   diagnostics.profile_analyses.report
+   diagnostics.profile_analyses.compare
+   diagnostics.profile_analyses.publish
+
+Model comparison
+----------------
 
 .. autosummary::
    :toctree: generated
 
    model_comparison
-   model_comparison.mds_to_nc
-   model_comparison.cost
-   model_comparison.cost_bars
-   model_comparison.cost_versions
+   model_comparison.monthly_estim
