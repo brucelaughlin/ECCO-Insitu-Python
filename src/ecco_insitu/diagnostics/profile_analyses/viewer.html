@@ -124,7 +124,8 @@ canvas.clickable { cursor: pointer; }
 #peakp ol { margin: 0.2em 0 0.4em 1.3em; }
 #regp { min-width: 34em; max-width: 46em; font-size: 0.85em; line-height: 1.45; }
 /* the per-year charts never run past their panel's border (they are drawn at 560 px and scaled down to fit) */
-#rcan, #bcan { max-width: 100%; height: auto; }
+#rcan, #bcan, #tscan { max-width: 100%; height: auto; }
+#tsdepth { font-size: 0.82em; margin: 0.3em 0; }
 #regp, #binp { box-sizing: border-box; overflow: hidden; }
 #regp table { border-collapse: collapse; margin: 0.3em 0; }
 #regp td, #regp th { border: 1px solid #e3e3e3; padding: 1px 6px; text-align: right; }
@@ -212,7 +213,9 @@ Where the red curve (all places) jumps and the blue one doesn't, the places them
   <div id="regp" class="panel" style="display:none"><div class="ptitle">Region vs the rest <span class="dnote">(current class, cost type, variable, cost part, depths, years)</span></div>
     <div id="regsum"></div><canvas id="rcan" width="560" height="200"></canvas><div id="regtop"></div><div id="regplat"></div></div>
   <div id="binp" class="panel"><div class="ptitle">Clicked bin <button class="tab" id="binclear" style="display:none">clear</button></div><div id="bintxt" class="dnote">Click a bin on a map for its breakdown.</div>
-    <canvas id="bcan" width="560" height="200" style="display:none"></canvas><div id="binlinks"></div></div>
+    <canvas id="bcan" width="560" height="200" style="display:none"></canvas><div id="binlinks"></div>
+    <div id="tsdepth" style="display:none">Depth: <select id="tsdepthsel"></select></div>
+    <canvas id="tscan" width="560" height="220" style="display:none"></canvas></div>
 </div>
 <details id="guide"><summary>Guide: what every option means</summary>__GUIDE__</details>
 <div id="hover"></div><div id="regbox"></div>
@@ -974,6 +977,7 @@ function clearBin() {           // back to the empty panel
   PICK = null; document.getElementById('binclear').style.display = 'none';
   const t = document.getElementById('bintxt'); t.className = 'dnote'; t.textContent = 'Click a bin on a map for its breakdown.';
   document.getElementById('bcan').style.display = 'none'; document.getElementById('binlinks').innerHTML = '';
+  document.getElementById('tscan').style.display = 'none'; document.getElementById('tsdepth').style.display = 'none';
 }
 async function showBin(b) {
   PICK = b; document.getElementById('binclear').style.display = '';
@@ -1032,6 +1036,171 @@ async function showBin(b) {
   g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#444';
   for (let i = 0; i < nb; i += 5) g.fillText(INDEX.blocks[i], L + (i + 0.5) * bw, H - B + 4);
   g.textAlign = 'left'; g.fillText(`per year at the selected depths: ${Y.what === 'bias' ? (CMP() ? partText('bias').replace(/ \(.*/, '') : 'ref − obs') + ' (' + unit + ')' : partText(Y.what)}`, L, 2);
+  showBinTs(b).catch(() => {});
+}
+
+const TS_IDX_CACHE = {};   // per-src timeseries index (index.json), with .binSet added
+const TS_DATA_CACHE = {};  // per-(src|bin) parsed timeseries data
+
+function parseTsFile(buf) {
+  // Binary layout (little-endian, after gunzip):
+  //   uint32 n_T, uint32 n_S
+  //   n_T × {int32 ymd, uint8 depth_idx, float32 obs, float32 ref_clim, float32 ref_model}
+  //   n_S × same
+  //   6 × 12 × float32  (T_obs, T_clim, T_model, S_obs, S_clim, S_model)
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let o = 0;
+  const nT = dv.getUint32(o, true); o += 4;
+  const nS = dv.getUint32(o, true); o += 4;
+  const readRecs = n => {
+    const ymd = new Int32Array(n), depth_idx = new Uint8Array(n);
+    const obs = new Float32Array(n), ref_clim = new Float32Array(n), ref_model = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      ymd[i] = dv.getInt32(o, true); o += 4;
+      depth_idx[i] = dv.getUint8(o); o += 1;
+      obs[i] = dv.getFloat32(o, true); o += 4;
+      ref_clim[i] = dv.getFloat32(o, true); o += 4;
+      ref_model[i] = dv.getFloat32(o, true); o += 4;
+    }
+    return { ymd, depth_idx, obs, ref_clim, ref_model };
+  };
+  const T = readRecs(nT), S = readRecs(nS);
+  const f32x12 = () => { const a = new Float32Array(12); for (let i = 0; i < 12; i++) { a[i] = dv.getFloat32(o, true); o += 4; } return a; };
+  const lsFits = {
+    T: { obs: f32x12(), clim: f32x12(), model: f32x12() },
+    S: { obs: f32x12(), clim: f32x12(), model: f32x12() },
+  };
+  return { T, S, lsFits };
+}
+
+function drawTimeSeries(cv, V, recs, lsFits, depth_idx, unit, hasModel) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+
+  // Filter records to the requested depth level
+  const idx = [];
+  for (let i = 0; i < recs.depth_idx.length; i++) if (recs.depth_idx[i] === depth_idx) idx.push(i);
+  if (!idx.length) {
+    g.font = '11px sans-serif'; g.fillStyle = '#888'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('No data at this depth', W / 2, H / 2); return;
+  }
+
+  const toYear = ymd => { const y = (ymd / 10000) | 0, m = ((ymd % 10000) / 100) | 0; return y + (m - 0.5) / 12; };
+  const years = idx.map(i => toYear(recs.ymd[i]));
+  const obs = idx.map(i => recs.obs[i]);
+  const refModel = idx.map(i => recs.ref_model[i]);
+  const ls = lsFits[V];
+
+  // Y axis range from data + LS curve
+  const allVals = [...obs, ...(hasModel ? refModel.filter(Number.isFinite) : []),
+                   ...(ls ? [...ls.obs, ...(hasModel ? ls.model : [])].filter(Number.isFinite) : [])];
+  if (!allVals.length) return;
+  let vMin = Math.min(...allVals), vMax = Math.max(...allVals);
+  if (vMin === vMax) { vMin -= 0.5; vMax += 0.5; }
+  const rng = vMax - vMin; vMin -= 0.1 * rng; vMax += 0.1 * rng;
+
+  const tMin = Math.min(...years), tMax = Math.max(...years);
+  const L = 48, R2 = 10, T = 18, B = 24;
+  const xv = t => L + (W - L - R2) * (t - tMin) / Math.max(tMax - tMin, 0.1);
+  const yv = v => T + (H - T - B) * (vMax - v) / (vMax - vMin);
+
+  // Y grid + labels
+  g.font = '10px sans-serif'; g.fillStyle = '#444'; g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (const t of niceTicks(vMin, vMax, 4)) {
+    g.fillText(fmt(t), L - 4, yv(t));
+    g.strokeStyle = '#eee'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, yv(t)); g.lineTo(W - R2, yv(t)); g.stroke();
+  }
+
+  // X labels (years)
+  g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#444';
+  const y0f = Math.ceil(tMin), y1f = Math.floor(tMax), nYrs = Math.max(1, y1f - y0f);
+  const step = nYrs > 10 ? Math.ceil(nYrs / 8) : 1;
+  for (let yr = y0f; yr <= y1f; yr += step) g.fillText(yr, xv(yr), H - B + 4);
+
+  // LombScargle obs seasonal curve (green), repeating
+  if (ls && ls.obs.some(v => Number.isFinite(v))) {
+    g.strokeStyle = '#27ae60'; g.lineWidth = 1.5;
+    g.beginPath(); let first = true;
+    for (let yr = Math.floor(tMin); yr < Math.ceil(tMax); yr++) {
+      for (let mi = 0; mi < 12; mi++) {
+        const tv = yr + (mi + 0.5) / 12;
+        if (tv < tMin - 1 / 24 || tv > tMax + 1 / 24) continue;
+        const val = ls.obs[mi];
+        if (!Number.isFinite(val)) { first = true; continue; }
+        first ? (g.moveTo(xv(tv), yv(val)), first = false) : g.lineTo(xv(tv), yv(val));
+      }
+    }
+    g.stroke();
+  }
+
+  // Model equivalents (orange crosses)
+  if (hasModel) {
+    g.strokeStyle = '#e67e22'; g.lineWidth = 1.5;
+    for (let i = 0; i < idx.length; i++) {
+      if (!Number.isFinite(refModel[i])) continue;
+      const x = xv(years[i]), y = yv(refModel[i]);
+      g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x + 3, y); g.moveTo(x, y - 3); g.lineTo(x, y + 3); g.stroke();
+    }
+  }
+
+  // Obs scatter (blue dots)
+  g.fillStyle = '#2471a3';
+  for (let i = 0; i < idx.length; i++) {
+    if (!Number.isFinite(obs[i])) continue;
+    g.beginPath(); g.arc(xv(years[i]), yv(obs[i]), 2, 0, 2 * Math.PI); g.fill();
+  }
+
+  // Caption
+  g.font = '10px sans-serif'; g.textAlign = 'left'; g.fillStyle = '#444';
+  const depthStr = INDEX.depth[depth_idx] + ' m';
+  const parts = [`● obs`, ...(hasModel ? ['+ model (orange)'] : []), '— seasonal fit (green)'];
+  g.fillText(`${V} at ${depthStr} (${unit}): ${parts.join(', ')}`, L, 2);
+}
+
+async function showBinTs(b) {
+  const tsBase = INDEX.timeseries && INDEX.timeseries[S.src];
+  if (!tsBase) return;
+
+  // Load source index (cached)
+  if (!TS_IDX_CACHE[S.src]) {
+    const url = DATA_BASE + tsBase + 'index.json';
+    const idx = await fetch(vurl(url)).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!idx) return;
+    idx.binSet = new Set(idx.bins);
+    TS_IDX_CACHE[S.src] = idx;
+  }
+  const tsIdx = TS_IDX_CACHE[S.src];
+  if (!tsIdx.binSet.has(b)) return;
+
+  // Load + decode bin file (cached)
+  const key = `${S.src}|${b}`;
+  if (!TS_DATA_CACHE[key]) {
+    const url = DATA_BASE + tsBase + String(b).padStart(5, '0') + '.bin';
+    const buf = await getGz(url, `Time series bin ${b}`);
+    TS_DATA_CACHE[key] = parseTsFile(buf);
+  }
+  if (PICK !== b) return;   // another bin clicked while loading
+  const tsData = TS_DATA_CACHE[key];
+
+  const recs = tsData[S.V], unit = S.V === 'T' ? '°C' : 'psu';
+  const depths = [...new Set(Array.from(recs.depth_idx))].sort((a, c) => a - c);
+  if (!depths.length) return;
+
+  // Populate depth selector
+  const sel = document.getElementById('tsdepthsel');
+  const prevDepth = sel.value !== '' ? +sel.value : -1;
+  sel.innerHTML = depths.map(k => `<option value="${k}">${INDEX.depth[k]} m</option>`).join('');
+  let curDepth = depths[0];
+  if (S.dmode === 'level' && depths.includes(+S.dsel)) curDepth = +S.dsel;
+  if (depths.includes(prevDepth)) curDepth = prevDepth;
+  sel.value = curDepth;
+
+  document.getElementById('tsdepth').style.display = '';
+  const cv = document.getElementById('tscan');
+  cv.style.display = '';
+  drawTimeSeries(cv, S.V, recs, tsData.lsFits, curDepth, unit, tsIdx.has_model);
+
+  sel.onchange = () => drawTimeSeries(cv, S.V, recs, tsData.lsFits, +sel.value, unit, tsIdx.has_model);
 }
 
 function status(t) { const s = document.getElementById('status'); s.textContent = t || ''; s.className = ''; }

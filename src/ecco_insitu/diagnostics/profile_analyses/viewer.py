@@ -540,5 +540,22 @@ def write(analysis_dir, out, bin_viewer=None):
                 pieces.append({'file': fname, 'first': p0, 'last': p1})
             index.setdefault('years_files', {})[f'{src}|{ct}'] = pieces
             index['spikes'][f'{src}|{ct}'] = {V: _spikes(res, V, core, index['depth']) for V in pa.VARS}
+
+    # Per-bin time series: copy {analysis_dir}/{src}/timeseries/ → {out}/timeseries/{src}/
+    # Written by profile-analyze's third pass; silently skipped if not present.
+    import shutil
+    ts_refs = {}
+    for src in meta['sources']:
+        src_ts_dir = analysis_dir / src / 'timeseries'
+        if not src_ts_dir.is_dir():
+            continue
+        dst_ts_dir = out / 'timeseries' / src
+        dst_ts_dir.mkdir(parents=True, exist_ok=True)
+        for f in src_ts_dir.iterdir():
+            shutil.copy2(f, dst_ts_dir / f.name)
+        ts_refs[src] = f'timeseries/{src}/'
+    if ts_refs:
+        index['timeseries'] = ts_refs
+
     (out / 'index.json').write_text(json.dumps(index))
     return out

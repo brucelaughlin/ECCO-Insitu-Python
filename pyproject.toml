@@ -27,7 +27,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # diagnostics maps and reports
-diagnostics = ["cartopy>=0.22", "pyarrow>=12"]
+diagnostics = ["cartopy>=0.22", "pyarrow>=12", "astropy>=5.0"]
 test = ["pytest>=7"]
 docs = ["sphinx>=7", "sphinx-rtd-theme>=2", "myst-parser>=2"]
 

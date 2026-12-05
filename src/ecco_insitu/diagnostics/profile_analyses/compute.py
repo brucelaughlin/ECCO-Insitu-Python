@@ -69,6 +69,7 @@ Weight versions:
 """
 import argparse
 import datetime
+import gzip
 import json
 import os
 import re
@@ -2078,6 +2079,186 @@ def _progress(i):
         print(f' {i+1}', end='', flush=True)
 
 
+# ---------------------------------------------------------------------------
+# Per-bin time series files (written by run() as a third pass)
+# ---------------------------------------------------------------------------
+
+_TS_FORMAT = 1   # file format version written to index.json
+
+_TS_REC_DTYPE = np.dtype([
+    ('ymd',       '<i4'),   # YYYYMMDD
+    ('depth_idx', 'u1'),    # depth level index (0–96)
+    ('obs',       '<f4'),   # observed value (°C or psu)
+    ('ref_clim',  '<f4'),   # climatology reference
+    ('ref_model', '<f4'),   # model equivalent (NaN if unavailable)
+])  # 17 bytes per record
+
+
+def _ymd_to_decimal_year(ymd_arr):
+    """YYYYMMDD int32 array → decimal year (float64), approximate to ±0.003."""
+    ymd = np.asarray(ymd_arr, dtype=np.float64)
+    y = ymd // 10000
+    m = (ymd % 10000) // 100
+    return y + (m - 0.5) / 12.0
+
+
+def _lombscargle_monthly(ymd, vals, nterms=2, min_points=24):
+    """Fit a 1-year LombScargle seasonal cycle; return 12 float32 monthly values (Jan–Dec).
+    Returns 12 NaNs when fewer than min_points finite values are available."""
+    try:
+        from astropy.timeseries import LombScargle
+    except ImportError:
+        return np.full(12, np.nan, dtype=np.float32)
+    vals = np.asarray(vals, dtype=np.float64)
+    valid = np.isfinite(vals)
+    if valid.sum() < min_points:
+        return np.full(12, np.nan, dtype=np.float32)
+    t = _ymd_to_decimal_year(ymd)[valid]
+    v = vals[valid]
+    ls = LombScargle(t, v, nterms=nterms, fit_mean=True)
+    t_monthly = (np.arange(12) + 0.5) / 12.0   # mid-month fractional year
+    return ls.model(t_monthly, 1.0).astype(np.float32)
+
+
+def _write_bin_ts_file(path, T_recs, S_recs, ls_fits):
+    """Write one bin's gzip-compressed binary timeseries file.
+
+    Layout (all little-endian):
+      uint32  n_T
+      uint32  n_S
+      n_T × _TS_REC_DTYPE  (T records sorted by ymd)
+      n_S × _TS_REC_DTYPE  (S records sorted by ymd)
+      6 × 12 × float32     (LombScargle fits: T_obs, T_clim, T_model, S_obs, S_clim, S_model)
+    """
+    parts = []
+    n_T = len(T_recs['ymd']) if T_recs is not None else 0
+    n_S = len(S_recs['ymd']) if S_recs is not None else 0
+    parts.append(np.array([n_T, n_S], dtype='<u4').tobytes())
+    for recs in (T_recs, S_recs):
+        if recs is not None and len(recs['ymd']):
+            arr = np.zeros(len(recs['ymd']), dtype=_TS_REC_DTYPE)
+            arr['ymd']       = recs['ymd']
+            arr['depth_idx'] = recs['depth_idx']
+            arr['obs']       = recs['obs']
+            arr['ref_clim']  = recs['ref_clim']
+            arr['ref_model'] = recs['ref_model']
+            parts.append(arr.tobytes())
+    for V in VARS:
+        for key in ('obs', 'clim', 'model'):
+            curve = ls_fits.get(V, {}).get(key, np.full(12, np.nan, np.float32))
+            parts.append(np.asarray(curve, dtype='<f4').tobytes())
+    Path(path).write_bytes(gzip.compress(b''.join(parts), 6))
+
+
+def _write_timeseries(src, loader, files, models, out_dir, t0):
+    """Third pass: write per-bin observation + model time series files for one obs class.
+
+    Reads every file once to collect per-datum (ymd, depth_idx, obs, ref_clim, ref_model)
+    for all weighted data points (w > 0), groups by bin, computes a LombScargle seasonal-cycle
+    fit per bin, and writes one gzip-compressed binary per bin that has data, plus a JSON index.
+
+    Output: ``out_dir/timeseries/{bin_id:05d}.bin`` and ``out_dir/timeseries/index.json``.
+    """
+    out_ts = Path(out_dir) / 'timeseries'
+    out_ts.mkdir(exist_ok=True)
+
+    model_name = next(iter(models), None)   # first model ('model' = V4r6, etc.)
+    has_model = model_name is not None
+
+    # Per-variable flat-array buffers: list of small arrays, one chunk per file
+    bufs = {V: {k: [] for k in ('ymd', 'depth_idx', 'obs', 'ref_clim', 'ref_model', 'bin')}
+            for V in VARS}
+
+    print(f'  {src}: timeseries', end='', flush=True)
+    for i, f in enumerate(files):
+        fd = loader(f)
+        if fd is None:
+            _progress(i)
+            continue
+        bin_a = fd.get('bin_a')
+        if bin_a is None:
+            _progress(i)
+            continue
+        valid_bin = (bin_a >= 1) & (bin_a <= N_BINS)
+        bi_safe = np.clip(bin_a, 0, N_BINS).astype(np.uint16)
+        excluded = _in_excluded_area(fd['lon'], fd['lat']) if has_model else None
+
+        for V in VARS:
+            val  = fd.get(f'val_{V}')
+            w    = fd.get(f'w_{V}')
+            clim = fd.get(f'clim_{V}')
+            if val is None or w is None or clim is None:
+                continue
+            ok = (~_is_fill_value(val) & ~_is_fill_weight(w) & (w > 0) &
+                  valid_bin[:, None] & ~_is_fill_value(clim))
+            if not ok.any():
+                continue
+            rows, cols = np.where(ok)
+            # model ref: build a 2D array (NaN where excluded, model=0, or no model), then index by ok
+            ref_model_2d = np.full(val.shape, np.nan, dtype=np.float32)
+            if has_model and fd.get('estims') and model_name in fd['estims']:
+                e = fd['estims'][model_name].get(V)
+                if e is not None:
+                    valid_e = np.isfinite(e) & (e != 0)
+                    if excluded is not None:
+                        valid_e &= ~excluded[:, None]
+                    ref_model_2d = np.where(valid_e, e, np.nan).astype(np.float32)
+            ref_model = ref_model_2d[ok].astype(np.float32)
+            b = bufs[V]
+            b['ymd'].append(fd['ymd'][rows].astype(np.int32))
+            b['depth_idx'].append(cols.astype(np.uint8))
+            b['obs'].append(val[ok].astype(np.float32))
+            b['ref_clim'].append(clim[ok].astype(np.float32))
+            b['ref_model'].append(ref_model)
+            b['bin'].append(bi_safe[rows])
+        _progress(i)
+    print()
+
+    # Concatenate all chunks into sorted flat arrays
+    flat = {}
+    for V in VARS:
+        b = bufs[V]
+        if not b['ymd']:
+            flat[V] = None
+            continue
+        f_dict = {k: np.concatenate(b[k]) for k in b}
+        order = np.argsort(f_dict['bin'], kind='stable')
+        flat[V] = {k: v[order] for k, v in f_dict.items()}
+
+    # Group by bin
+    per_bin = {V: {} for V in VARS}
+    for V in VARS:
+        if flat[V] is None:
+            continue
+        unique_bins, starts, counts = np.unique(flat[V]['bin'],
+                                                return_index=True, return_counts=True)
+        for b_id, start, cnt in zip(unique_bins.tolist(), starts.tolist(), counts.tolist()):
+            per_bin[V][b_id] = {k: v[start:start + cnt]
+                                for k, v in flat[V].items() if k != 'bin'}
+
+    # Write one binary file per bin that has any data
+    all_bin_ids = sorted(set(per_bin['T'].keys()) | set(per_bin['S'].keys()))
+    for b_id in all_bin_ids:
+        T_recs = per_bin['T'].get(b_id)
+        S_recs = per_bin['S'].get(b_id)
+        ls_fits = {}
+        for V, recs in (('T', T_recs), ('S', S_recs)):
+            if recs is not None:
+                ls_fits[V] = {
+                    'obs':   _lombscargle_monthly(recs['ymd'], recs['obs']),
+                    'clim':  _lombscargle_monthly(recs['ymd'], recs['ref_clim']),
+                    'model': _lombscargle_monthly(recs['ymd'], recs['ref_model']),
+                }
+            else:
+                ls_fits[V] = {k: np.full(12, np.nan, np.float32) for k in ('obs', 'clim', 'model')}
+        _write_bin_ts_file(out_ts / f'{b_id:05d}.bin', T_recs, S_recs, ls_fits)
+
+    index = {'format': _TS_FORMAT, 'has_model': has_model, 'model_name': model_name,
+             'bins': all_bin_ids}
+    (out_ts / 'index.json').write_text(json.dumps(index))
+    print(f'  {src}: {len(all_bin_ids)} bins with timeseries ({_time.time() - t0:.0f}s)')
+
+
 def run(run_dir, out_dir, sources=None, estim_dir=None, estim_dir_b=None, n_workers=None, models=None):
     """Compute all standard analyses for every obs class (source) in ``run_dir``.
 
@@ -2201,6 +2382,10 @@ def run(run_dir, out_dir, sources=None, estim_dir=None, estim_dir_b=None, n_work
             _write_nc(res, src, run_ts_name, out_nc, [ct], pooled_sources=sorted(groups))
             _make_figures(res, src, out_dir / src / 'figures' / ct, lims, ct)
         print(f'  {src}: figures done ({_time.time() - t0:.0f}s)')
+
+    print('Pass 3 (per-bin time series)')
+    for src, files in sorted(groups.items()):
+        _write_timeseries(src, loaders[src], files, models, out_dir / src, t0)
 
     meta = {
         'run': str(run_dir), 'out': str(out_dir),
