@@ -10,7 +10,7 @@ Updated: 2026-10
 - In situ data viewer: https://brucelaughlin.github.io/ecco-insitu/bin_viewer/run_20261027_142247/
 - The cost chapter (PDF): https://brucelaughlin.github.io/ecco-insitu/docs/cost_terms.pdf
   (summary without proofs: https://brucelaughlin.github.io/ecco-insitu/docs/cost_terms_summary.pdf)
-- Code documentation: https://brucelaughlin.github.io/ECCO-Insitu-Python/
+- Code documentation: https://ecco-insitu-python.readthedocs.io/en/latest/
 
 The pages are in the repository `brucelaughlin/ecco-insitu` (replaced on every publish); the large data are on S3 +
 CloudFront; how it all connects: [`docs/profile_reports.md`](docs/profile_reports.md).
@@ -115,8 +115,7 @@ ECCO-Insitu-Python/
     csv_to_nc.py                  — convert WOD CSV exports to NetCDF
     log.py                        — logging set-up
     diagnostics/                  — checks and reports on chain output (docs/diagnostics.md)
-    model_comparison/             — WORK IN PROGRESS: model equivalents to NetCDF, offline model cost
-                                    (docs/model_comparison.md)
+    model_comparison/             — model equivalents (monthly-estim, mds-to-nc) and offline cost tools
   tests/                          — regression and unit tests (python -m pytest)
   docs/                           — input contract, diagnostics, file-packing guide, hardening plan and report
   reference/                      — the model's cost code the offline cost follows; old drafts
@@ -189,9 +188,6 @@ profile_files_NCEI_processed_<YYYYMMDD_HHMMSS>/
 ```
 
 The log of everything printed goes to `z_logs/ncei_log_<YYYYMMDD_HHMMSS>.log` (setting `run.log_dir`).
-
-```
-```
 
 **Step 11 — spatial density scaling.** Downweights densely sampled regions so
 each (geodesic bin, window) contributes roughly one profile's worth of forcing.
@@ -442,66 +438,38 @@ Every setting, with its default and an explanation, is in `src/ecco_insitu/defau
 | `spatial_scaling.window` | monthly | Step 11: profile-density windows (monthly or 10day) |
 | `pack.*` | v4r6 values | Step 13: grid, tile size, year rule, NOBSGLOB choice |
 
------------|---------|-------------|
-| `llcN` | 90 | LLC grid resolution (90 or 270) for step 01's grid / tile assignment |
-| `wet_or_all` | 1 | Grid interpolation: 0 = nearest wet point, 1 = all points |
-| `respect_existing_zero_weights` | False | Preserve pre-existing zero weights |
-| `new_floor_dict` | T=0, S=0.005 | Minimum weight floors |
-| `apply_gamma_factor` | True | Apply area-based gamma correction to sigma |
-| `replace_missing_S_with_clim_S` | True | Fill missing salinity with WOA23 climatology (only for the potential-T calculation; prof_S is not changed) |
-| `convert_insitu_T_to_potential` | `'auto'` | Step 05: `'auto'` = metadata decides, then the climatology check, then convert (see step 05 above); `True` / `False` force it. Converting an already-potential T cools it a second time (≈0.4 °C at 4800 m; the bug fixed 2026-10-21) |
-| `exclude_high_latitude_profiles_from_clim_cost` | True | Exclude profiles poleward of `dubious_clim_lat_threshold` from climatology cost |
-| `dubious_clim_lat_threshold` | 60 | Latitude threshold for the above |
-| `clim_cost_qc_with_high_lat_sigma` | True | Step 06: still apply the climatology-cost tests poleward of the threshold to profiles with a high-latitude σ (Arctic file or southern constant) |
-| `use_high_lat_sigma` | True | Step 04: use the high-latitude uncertainty files (`high_lat_sigma_file_dict`: `Theta_rmse_se`, `S_rmse_se` from `profile_data/high_latitude_uncertanties/`) for |lat| > `high_lat_sigma_min_lat` (60) |
-| `high_lat_sigma_max_dist_km` | 300 | North: use the nearest file cell with a value within this distance, else the CTD σ |
-| `southern_sigma_const_dict` | `{'prof_T': 10.0, 'prof_S': 5.0}` | South of −60 (no southern file yet): constant σ at all depths (°C, psu); `None` = CTD σ and no cost tests, as before |
-| `remove_extraneous_depth_levels` | False | Step 08: True = trim trailing depth levels with no data; False = keep all files on the full 97-level input depth grid (empty levels = fill, zero weight) |
-| `distance_tolerance` | 5000 m | Radius for sub-daily co-location test (step 09) |
-| `closest_time` | 120000 (noon) | Preferred sampling time for daily decimation (HHMMSS) |
-| `method` | 1 | Decimation method (step 09) |
-
 ---
 
-## Step 2 — Map app
+## Step 2 — Analysis site
 
-The map app is **standalone**: it needs only its three files and a data store built from
-post-NCEI profile files. Users with someone else's chain output, or a ready store, don't
-need to run the chain. See the **"What you need"** section of
-`profile_analysis/README_maps.md` (inputs, commands, options) for full documentation.
-
-The short version:
+After running the chain, build the interactive cost explorer site:
 
 ```bash
-# Build the data store (once, or after re-running the NCEI chain).
-# --source_root is the run folder; its yearly/ sub-folder is used automatically.
-python profile_analysis/build_allsource_bin_timeseries_with_anomalies.py \
-    --source_root /path/to/profile_files_NCEI_processed_<YYYYMMDD_HHMMSS>
+# Compute model equivalents (once per model version; needs monthly MDS fields)
+ecco-insitu monthly-estim --model V4r6 --estim_dir /path/to/monthly_mds
+ecco-insitu monthly-estim --model V5r1 --estim_dir /path/to/monthly_mds
 
-# Run the app
-python profile_analysis/app_profile_map.py
-# Open http://127.0.0.1:8050
+# Compute per-bin analyses (after every chain run)
+ecco-insitu profile-analyze <run_dir> [--estim_dir <dir>] [-n 8]
+
+# Build the report + interactive viewer
+ecco-insitu profile-report \
+    --inputs <run_dir>/analysis_<ts> \
+    --site <site_dir> \
+    --title "V5r1 2026-11"
+
+# Publish to GitHub Pages
+ecco-insitu publish-reports <site_dir>
 ```
 
-The earlier globe apps (`app_allsource_globe.py`, `app_allsource_anomaly_globe.py`,
-`app_profile_scatter.py`) are kept at git tag `globe-apps-2026-10-19`.
+Full documentation: [docs → Diagnostics](https://ecco-insitu-python.readthedocs.io/en/latest/diagnostics.html)
 
 ---
 
 ## Python dependencies
 
-```
-numpy
-xarray
-netCDF4
-scipy
-matplotlib
-cartopy
-pandas
-pyarrow
-dash
-plotly
-```
+Install with `pip install -e ".[diagnostics]"` for the full set including map tools and astropy.
+Core dependencies are in `pyproject.toml`; `src/ecco_insitu/defaults.yaml` documents every setting.
 
 The PDF versions of the diagnostics reports use Google Chrome (headless).
 
